@@ -1,0 +1,224 @@
+/* Tests for the date, streak, timer and range logic.
+   Run with `npm test`, which repeats them in several time zones. */
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const D = require("../js/core/dates.js");
+const M = require("../js/core/model.js");
+const S = require("../js/core/stats.js");
+const P = require("../js/core/pack.js");
+const ST = require("../js/core/store.js");
+
+const at = (k, t) => D.atTime(k, t || "12:00");
+const log = (o) => Object.assign({}, o);
+
+test("day keys survive daylight saving changes", () => {
+  /* Israel springs forward on 2026-03-27, the US on 2026-03-08, both fall back in late Oct / early Nov */
+  for (const k of ["2026-03-07", "2026-03-26", "2026-10-24", "2026-10-31"]) {
+    assert.equal(D.addDays(k, 1), D.key(new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8) + 1)));
+    assert.equal(D.diffDays(k, D.addDays(k, 3)), 3);
+    assert.equal(D.addDays(D.addDays(k, 40), -40), k);
+  }
+  assert.equal(D.addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(D.addDays("2028-02-28", 1), "2028-02-29");
+});
+
+test("elapsed counts whole days by the calendar, even across a clock change", () => {
+  for (const [a, b] of [["2026-03-26", "2026-03-28"], ["2026-03-07", "2026-03-09"], ["2026-10-24", "2026-10-26"], ["2026-10-31", "2026-11-02"]]) {
+    assert.equal(D.elapsed(D.atTime(a, "00:00"), D.atTime(b, "00:00")).days, 2, a + " to " + b);
+    assert.equal(D.elapsed(D.atTime(a, "22:00"), D.atTime(b, "21:00")).days, 1);
+    assert.equal(D.elapsed(D.atTime(a, "22:00"), D.atTime(b, "22:30")).days, 2);
+  }
+  const e = D.elapsed(D.atTime("2025-01-15", "08:00"), D.atTime("2026-03-17", "09:30"));
+  assert.deepEqual([e.y, e.m, e.d, e.h, e.mi], [1, 2, 2, 1, 30]);
+});
+
+test("current streak counts from yesterday when today isn't logged yet", () => {
+  const l = log({ "2026-05-01": "clean", "2026-05-02": "clean", "2026-05-03": "clean" });
+  assert.equal(S.streak(l, "2026-05-04").cur, 3);
+  assert.equal(S.streak(l, "2026-05-03").cur, 3);
+  assert.equal(S.streak(Object.assign({ "2026-05-04": "slip" }, l), "2026-05-04").cur, 0);
+  assert.equal(S.streak(l, "2026-05-05").cur, 0, "a missing day breaks the streak");
+  assert.equal(S.streak(l, "2026-05-05").best, 3);
+});
+
+test("streaks run straight through a daylight saving change", () => {
+  const l = {};
+  for (let k = "2026-03-20"; k <= "2026-04-05"; k = D.addDays(k, 1)) l[k] = "clean";
+  const s = S.streak(l, "2026-04-05");
+  assert.equal(s.cur, 17); assert.equal(s.best, 17); assert.equal(s.total, 17);
+});
+
+test("a new addiction started in the past counts those days as clean, and today waits for a check-in", () => {
+  const now = at("2026-06-10", "15:00");
+  const it = M.normalizeItem(M.freshItem("Test", "general", D.atTime("2026-06-03", "09:00"), now), now);
+  assert.equal(Object.keys(it.log).length, 7); /* the 3rd to the 9th */
+  assert.equal(it.log["2026-06-10"], undefined);
+  assert.equal(S.streak(it.log, "2026-06-10").cur, 7);
+  assert.equal(D.elapsed(it.since, now).days, 7);
+});
+
+test("unlogged days are filled in as clean when the app catches up, so the streak matches the timer", () => {
+  const t0 = at("2026-06-01", "10:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", t0, t0), t0);
+  const later = at("2026-06-08", "20:00");
+  M.catchUp(it, later);
+  assert.equal(S.streak(it.log, "2026-06-08").cur, 7);
+  assert.equal(D.elapsed(it.since, later).days, 7);
+});
+
+test("a day cleared by hand isn't filled in again", () => {
+  const t0 = at("2026-06-01", "10:00"), now = at("2026-06-10");
+  const it = M.normalizeItem(M.freshItem("X", "general", t0, now), now);
+  M.setLog(it, "2026-06-05", null, null, now);
+  M.catchUp(it, now);
+  M.catchUp(it, at("2026-06-11"));
+  assert.equal(it.log["2026-06-05"], undefined);
+  assert.equal(it.log["2026-06-10"], "clean");
+});
+
+test("a slip today restarts the timer at the time it happened", () => {
+  const now = at("2026-06-10", "18:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.setLog(it, "2026-06-10", "slip", "14:30", now);
+  assert.equal(it.since, D.atTime("2026-06-10", "14:30"));
+  M.setLog(it, "2026-06-10", "slip", "23:00", now); /* in the future: becomes now */
+  assert.equal(it.since, now);
+  M.setLog(it, "2026-06-10", "clean", null, now);
+  assert.equal(it.slipAt["2026-06-10"], undefined);
+  assert.equal(it.since, it.start);
+});
+
+test("a slip on a past day without a time restarts the timer at the next midnight; with a time, at that time", () => {
+  const now = at("2026-06-10", "18:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.setLog(it, "2026-06-07", "slip", null, now);
+  assert.equal(it.since, D.atTime("2026-06-08", "00:00"));
+  assert.ok(M.setSlipTime(it, "2026-06-07", "21:15", now));
+  assert.equal(it.since, D.atTime("2026-06-07", "21:15"));
+  assert.equal(it.slips["2026-06-07"].w, "evening");
+  assert.equal(M.setSlipTime(it, "2026-06-10", "10:00", now), false, "only slips get a time");
+  M.setLog(it, "2026-06-10", "slip", null, now);
+  assert.equal(M.setSlipTime(it, "2026-06-10", "19:00", now), false, "not in the future");
+});
+
+test("moving the start later clears clean days before it; earlier fills them in", () => {
+  const now = at("2026-06-20");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.setLog(it, "2026-06-03", "slip", null, now);
+  let r = M.setStart(it, at("2026-06-10"), now);
+  assert.equal(r.cleared, 8); /* the 1st to the 9th except the slip on the 3rd */
+  assert.equal(it.log["2026-06-05"], undefined);
+  assert.equal(it.log["2026-06-03"], "slip");
+  assert.equal(S.analyze(it, "2026-06-20").clean, 10);
+  r = M.setStart(it, at("2026-05-28"), now);
+  assert.equal(r.filled, 12); /* 28th to the 9th, minus the slip on the 3rd */
+  assert.equal(it.log["2026-05-28"], "clean");
+});
+
+test("range checks catch mistakes and count overwritten days", () => {
+  const now = at("2026-06-20");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-15"), now), now);
+  assert.equal(M.checkRange(it, "", "2026-06-01", "clean", now).error, "missing");
+  assert.equal(M.checkRange(it, "2026-06-10", "2026-06-01", "clean", now).error, "order");
+  assert.equal(M.checkRange(it, "2026-06-10", "2026-06-21", "clean", now).error, "future");
+  assert.equal(M.checkRange(it, "2020-01-01", "2026-06-01", "clean", now).error, "long");
+  const r = M.checkRange(it, "2026-06-10", "2026-06-17", "slip", now);
+  assert.equal(r.keys.length, 8);
+  assert.equal(r.changes, 3); /* 15th, 16th, 17th were clean */
+  M.applyRange(it, r.keys, "slip", now);
+  assert.equal(it.since, D.atTime("2026-06-18", "00:00"));
+});
+
+test("older saved data migrates: resetAt becomes a slip time, and only the current run's gaps are filled", () => {
+  const now = at("2026-06-10", "12:00");
+  const old = { v: 4, mode: "dark", accent: "sky", items: [{ id: "a1", name: "Old", start: at("2026-05-01"), focus: "porn",
+    log: { "2026-05-01": "clean", "2026-05-04": "clean", "2026-06-05": "slip", "2026-06-07": "clean" }, resetAt: D.atTime("2026-06-05", "22:10"), picked: ["respect", "nope"] }], sel: "a1" };
+  const d = ST.fromStored(old, now);
+  const it = d.items[0];
+  assert.equal(d.s.mode, "dark"); assert.equal(d.s.accent, "sky");
+  assert.equal(it.slipAt["2026-06-05"], "22:10");
+  assert.equal(it.since, D.atTime("2026-06-05", "22:10"));
+  assert.equal(it.log["2026-05-02"], undefined, "older gaps stay as logged");
+  assert.equal(it.log["2026-06-06"], "clean");
+  assert.equal(it.log["2026-06-09"], "clean");
+  assert.deepEqual(it.picked, ["respect"]);
+  /* loading again changes nothing */
+  const again = ST.fromStored(JSON.parse(JSON.stringify(ST.toStored(d, true))), now);
+  assert.deepEqual(again.items[0].log, it.log);
+});
+
+test("the very first single-habit format still imports", () => {
+  const now = at("2026-06-10");
+  const d = ST.fromStored({ log: { "2026-06-01": "clean", "2026-06-02": "slip" }, reasons: "my why", focus: "alcohol" }, now);
+  assert.equal(d.items.length, 1);
+  assert.equal(d.items[0].name, "Alcohol");
+  assert.equal(d.items[0].reasons, "my why");
+  assert.equal(d.items[0].log["2026-06-02"], "slip");
+});
+
+test("urges: logging, undo and insights", () => {
+  const now = at("2026-06-10", "21:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.addUrge(it, D.atTime("2026-06-10", "21:00"), { b: 8, a: 3, g: "stress" });
+  M.addUrge(it, D.atTime("2026-06-10", "22:00"), { g: "stress" });
+  M.addUrge(it, D.atTime("2026-06-10", "08:00"), { g: "boredom" });
+  assert.equal(M.urgesOn(it, "2026-06-10"), 3);
+  const u = S.urgeInsights(it);
+  assert.equal(u.n, 3);
+  assert.equal(u.when.find((x) => x.id === "evening").n, 2);
+  assert.equal(u.trig[0].id, "stress");
+  assert.ok(u.lines[0].indexOf("evening") > 0);
+  assert.equal(S.fade(it).n, 1);
+  assert.equal(M.undoUrge(it, now), 2);
+});
+
+test("achievement dates come from the log", () => {
+  const it = M.freshItem("X", "general", at("2026-01-01"), at("2026-01-01"));
+  for (let k = "2026-01-01"; k <= "2026-01-10"; k = D.addDays(k, 1)) it.log[k] = "clean";
+  const A = S.analyze(it, "2026-01-10");
+  assert.equal(A.dates.streak7, "2026-01-07");
+  assert.equal(A.dates.total10, "2026-01-10");
+  assert.equal(A.dates.first, "2026-01-01");
+  const r = S.unlocked(it, A, { themed: true }, "2026-01-10");
+  assert.ok(r.U.streak3 && r.U.themed && !r.U.streak14);
+});
+
+test("money and time saved", () => {
+  const it = M.freshItem("X", "nicotine", at("2026-01-01"));
+  it.cost = { d: 12.5, m: 30 };
+  assert.deepEqual(S.saved(it, 10), { money: 125, minutes: 300, has: true });
+});
+
+test("share and transfer links round-trip", async () => {
+  const now = at("2026-06-10");
+  const it = M.normalizeItem(M.freshItem("Smoking", "nicotine", at("2026-05-20"), now), now);
+  M.setLog(it, "2026-05-25", "slip", "13:00", now);
+  const pl = P.packLog(it.log);
+  assert.deepEqual(P.unpackLog(pl.s, pl.l), it.log);
+  const data = { s: M.normalizeSettings({ mode: "dark" }), items: [it], sel: it.id, notes: { "2026-06-09": { m: 4, t: "ok" } }, pledges: { "2026-06-09": 1 } };
+  const str = await P.pack(P.transferObj(data));
+  const back = P.readTransfer(await P.unpack(str), now);
+  const d2 = ST.fromStored(Object.assign({}, back.s, { items: back.items, notes: back.notes, pledges: back.pledges, sel: back.sel }), now);
+  assert.deepEqual(d2.items[0].log, it.log);
+  assert.equal(d2.items[0].slipAt["2026-05-25"], "13:00");
+  assert.equal(d2.notes["2026-06-09"].t, "ok");
+  assert.equal(d2.s.mode, "dark");
+  const sh = P.shareObj(data, "2026-06-10");
+  assert.equal(sh.a[0].n, "Smoking");
+  assert.equal(S.summ(P.unpackLog(sh.a[0].ls, sh.a[0].ll), "2026-06-10").slip, 1);
+});
+
+test("notes and pledges", () => {
+  const notes = {};
+  M.setNote(notes, "2026-06-10", 4, undefined);
+  M.setNote(notes, "2026-06-10", undefined, "Good day");
+  assert.deepEqual(notes["2026-06-10"], { m: 4, t: "Good day" });
+  M.setNote(notes, "2026-06-10", 0, "  ");
+  assert.equal(notes["2026-06-10"], undefined);
+  const p = { "2026-06-08": 1, "2026-06-09": 1 };
+  assert.equal(M.pledgeRun(p, at("2026-06-10")), 2);
+  p["2026-06-10"] = 1;
+  assert.equal(M.pledgeRun(p, at("2026-06-10")), 3);
+  assert.equal(M.pledgeRun(p, at("2026-06-12")), 0);
+});

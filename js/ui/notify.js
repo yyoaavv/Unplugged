@@ -1,0 +1,135 @@
+/* Daily check-in reminder. In the browser it shows while the app is open. The
+   Android app schedules real notifications, one per addiction that isn't
+   logged yet, each with "I stayed clean" and "I slipped" buttons. Logging
+   cancels that day's notification. */
+(function () {
+  "use strict";
+  var UP = window.UP, D = UP.dates, M = UP.model, app = UP.app, ui = UP.ui, $ = ui.$, N = UP.native;
+  var NATIVE = N.NATIVE, DAYS_AHEAD = 14, MAX_ITEMS = 20, BASE_ID = 1000;
+  function LN() { return N.plugin("LocalNotifications"); }
+
+  function remTime() { return app.data.s.remind.t; }
+  function due() {
+    var R = app.data.s.remind; if (!R.on) return false;
+    var p = R.t.split(":"), d = new Date();
+    return d.getHours() * 60 + d.getMinutes() >= +p[0] * 60 + +p[1];
+  }
+  function unlogged() { return app.items().filter(function (it) { return !it.log[app.today]; }); }
+  function bodyFor(list) {
+    if (list.length <= 1) return "Time for today's check-in. How did it go?";
+    return "Not logged yet: " + list.map(function (it) { return it.name; }).join(", ") + ".";
+  }
+
+  /* ---------- Browser ---------- */
+  function webNotify(t, b) {
+    try {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      var fb = function () { try { new Notification(t, { body: b, icon: "assets/images/icon-192.png" }); } catch (e) {} };
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.showNotification) r.showNotification(t, { body: b, icon: "assets/images/icon-192.png", tag: "unplugged-remind" }); else fb(); }).catch(fb);
+      } else fb();
+    } catch (e) {}
+  }
+  function check() {
+    if (document.documentElement.classList.contains("locked")) return;
+    var list = unlogged();
+    if (due() && list.length && app.data.s.remLast !== app.today) {
+      app.data.s.remLast = app.today; UP.store.save(app.data);
+      if (!NATIVE) webNotify("Unplugged", bodyFor(list));
+      ui.toast(list.length > 1 ? bodyFor(list) : "Time for today's check-in.");
+      app.render();
+    }
+  }
+  function askPerm() {
+    var n = LN();
+    if (NATIVE && n) return Promise.resolve(n.requestPermissions()).then(function (r) { return !!(r && r.display === "granted"); }).catch(function () { return false; });
+    if (!("Notification" in window)) return Promise.resolve(false);
+    if (Notification.permission === "granted") return Promise.resolve(true);
+    if (Notification.permission === "denied") return Promise.resolve(false);
+    try { return Promise.resolve(Notification.requestPermission()).then(function (r) { return r === "granted"; }); } catch (e) { return Promise.resolve(false); }
+  }
+
+  /* ---------- Android ---------- */
+  var typesReady = false, schedT = null;
+  function registerTypes(n) {
+    if (typesReady) return Promise.resolve();
+    typesReady = true;
+    return Promise.resolve(n.registerActionTypes({ types: [{ id: "checkin", actions: [{ id: "clean", title: "I stayed clean" }, { id: "slip", title: "I slipped" }] }] })).catch(function () {});
+  }
+  function schedule() {
+    var n = LN(); if (!NATIVE || !n) return Promise.resolve(false);
+    return registerTypes(n).then(function () { return n.getPending(); }).then(function (p) {
+      var ids = ((p && p.notifications) || []).map(function (x) { return { id: x.id }; }).filter(function (x) { return x.id === 1 || x.id === 999 || (x.id >= BASE_ID && x.id < BASE_ID + 2000); });
+      if (!ids.some(function (x) { return x.id === 1; })) ids.push({ id: 1 }); /* the old repeating reminder */
+      return n.cancel({ notifications: ids }).catch(function () {});
+    }).then(function () {
+      if (!app.data.s.remind.on) return false;
+      var items = app.items().slice(0, MAX_ITEMS), now = Date.now(), list = [], d, i;
+      for (d = 0; d < DAYS_AHEAD; d++) {
+        var day = D.addDays(app.today, d), at = D.atTime(day, remTime());
+        if (at <= now + 30000) continue;
+        var pend = items.filter(function (it) { return !it.log[day]; });
+        pend.forEach(function (it) {
+          i = items.indexOf(it);
+          list.push({ id: BASE_ID + d * MAX_ITEMS + i, title: items.length > 1 ? it.name : "Unplugged",
+            body: items.length > 1 ? "How did today go? Tap a button to check in." : "Time for today's check-in. How did it go?",
+            schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true, actionTypeId: "checkin", extra: { item: it.id, day: day }, group: "checkin" });
+        });
+      }
+      return list.length ? n.schedule({ notifications: list }).then(function () { return true; }) : false;
+    }).catch(function () { return false; });
+  }
+  function scheduleSoon() { if (!NATIVE) return; clearTimeout(schedT); schedT = setTimeout(schedule, 800); }
+  app.onSave(scheduleSoon);
+
+  function onAction(e) {
+    var nt = e && e.notification, x = (nt && nt.extra) || {};
+    app.rollDay && app.rollDay();
+    if (x.test) { ui.toast("That was a test. Nothing was logged."); return; }
+    var it = app.byId(x.item);
+    if (!it || it.archived || e.actionId === "tap" || (e.actionId !== "clean" && e.actionId !== "slip")) { app.detail = false; app.goTab("today"); return; }
+    var day = D.isKey(x.day) && x.day <= app.today ? x.day : app.today;
+    if (it.log[day]) { ui.toast(it.name + " is already logged for " + (day === app.today ? "today." : UI_DAY(day) + ".")); app.goTab("today"); return; }
+    M.setLog(it, day, e.actionId, null, Date.now());
+    app.changed(it);
+    app.detail = false; app.goTab("today");
+    ui.toast(it.name + (e.actionId === "clean" ? ": logged as clean. Keep going." : ": slip logged. Your best streak is still saved. You can add details from its calendar."));
+  }
+  function UI_DAY(k) { return ui.fmtD(k, { weekday: "long", month: "short", day: "numeric" }); }
+  function listen() { if (NATIVE && LN()) { try { LN().addListener("localNotificationActionPerformed", onAction); } catch (e) {} } }
+
+  /* ---------- Settings UI ---------- */
+  function renderUI() {
+    var R = app.data.s.remind;
+    document.querySelectorAll("#remSeg button").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.on === "1") === R.on); });
+    if ($("remTime").value !== R.t) $("remTime").value = R.t;
+    $("remNote").textContent = NATIVE ? "Reminders arrive even when the app is closed, one for each addiction you haven't logged, with buttons to check in right from the notification." : "In the browser, reminders only show while Unplugged is open. The Android app can remind you in the background.";
+  }
+  document.querySelectorAll("#remSeg button").forEach(function (b) {
+    b.onclick = function () {
+      var R = app.data.s.remind;
+      if (b.dataset.on !== "1") { R.on = false; app.data.s.remLast = ""; app.save(); schedule(); app.render(); return; }
+      askPerm().then(function (ok) {
+        R.on = true; app.save(); schedule(); app.render();
+        ui.toast(ok ? "Daily reminder is on." : "Notifications are blocked, so you'll see the reminder inside the app only.");
+      });
+    };
+  });
+  $("remTime").onchange = function (e) { if (D.isTime(e.target.value)) { app.data.s.remind.t = e.target.value; app.data.s.remLast = ""; app.save(); schedule(); app.render(); } };
+  $("remTest").onclick = function () {
+    askPerm().then(function (ok) {
+      var n = LN();
+      if (NATIVE && n && ok) {
+        registerTypes(n).then(function () {
+          return n.schedule({ notifications: [{ id: 999, title: "Unplugged", body: "This is how your daily reminder will look.", schedule: { at: new Date(Date.now() + 2000) }, actionTypeId: "checkin", extra: { test: true } }] });
+        }).then(function () { ui.toast("Test coming in 2 seconds."); }, function () { ui.toast("Couldn't send a test."); });
+        return;
+      }
+      webNotify("Unplugged", "This is how your daily reminder will look.");
+      ui.toast(ok ? "Test sent." : "Notifications are blocked. Allow them in your browser or phone settings.");
+    });
+  };
+
+  app.renderers.push(renderUI);
+  UP.notify = { due: due, check: check, schedule: schedule, listen: listen };
+})();

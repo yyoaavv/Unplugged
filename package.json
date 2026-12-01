@@ -1,13 +1,21 @@
 {
   "name": "unplugged",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Unplugged - private urge and streak tracker",
+  "scripts": {
+    "test": "node tests/run.js",
+    "android:patch": "node scripts/patch-android.js"
+  },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.3",
     "@capacitor/cli": "^6.2.0",
     "@capacitor/core": "^6.2.0",
-    "@capacitor/local-notifications": "^6.1.0"
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/haptics": "^6.0.3",
+    "@capacitor/local-notifications": "^6.1.0",
+    "@capacitor/share": "^6.0.4"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5"
