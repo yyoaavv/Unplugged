@@ -30,11 +30,16 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Run the tests
+        run: npm test
+
       - name: Collect the web files
         run: |
           mkdir -p www/assets/images
-          cp index.html app.css app.js manifest.json www/
-          cp assets/images/favicon.svg assets/images/icon.svg assets/images/icon-maskable.svg assets/images/apple-touch-icon.png www/assets/images/
+          cp index.html app.css manifest.json www/
+          cp -r js www/
+          cp -r assets/fonts www/assets/
+          cp assets/images/*.svg assets/images/apple-touch-icon.png assets/images/icon-192.png assets/images/icon-512.png assets/images/icon-maskable-512.png www/assets/images/
           # sw.js is left out on purpose: the app files are already inside the APK
 
       - name: Make the app icon sources
@@ -46,10 +51,8 @@ jobs:
       - name: Create the Android project
         run: npx cap add android
 
-      - name: Add permissions (vibration, notifications)
-        run: |
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n</manifest>#' "$MANIFEST"
+      - name: Add permissions, the help shortcut and app links
+        run: node scripts/patch-android.js
 
       - name: Make the app icons
         run: npx capacitor-assets generate --android
@@ -100,13 +103,15 @@ jobs:
           name: Unplugged-APK
           path: Unplugged.apk
 
-      # Only signed builds are published, so the download link always gives an APK that updates cleanly.
+      # Always published, so the download button on the site works. Signed builds update
+      # cleanly over each other; without a signing key the APK is a debug build and
+      # an existing install has to be removed first (back up your data before that).
       - name: Publish as the latest release
-        if: env.HAS_KEY == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest Unplugged.apk --target "$GITHUB_SHA" --latest \
             --title "Unplugged (build ${{ github.run_number }})" \
-            --notes "Android app, version 1.0.${{ github.run_number }}. Download Unplugged.apk below and open it on your phone."
+            --notes "Android app, version 1.0.${{ github.run_number }}. Download Unplugged.apk below and open it on your phone. ${{ env.HAS_KEY != 'true' && 'This build is not signed with a fixed key, so installing it over an older copy needs the old one removed first. Export a backup before that.' || '' }}"

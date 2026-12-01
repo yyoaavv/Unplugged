@@ -1,14 +1,23 @@
-/* Unplugged service worker: caches the app so it works fully offline.
-   Bump CACHE when you ship a new version so old files get cleaned up. */
-var CACHE = "unplugged-v29";
-var CORE = ["./", "index.html", "app.css", "app.js", "manifest.json", "assets/images/favicon.svg", "assets/images/icon.svg", "assets/images/icon-maskable.svg", "assets/images/apple-touch-icon.png"];
-var FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
+/* Unplugged service worker: keeps the app working offline.
+   Network first: when online you always get the newest version (no need to bump
+   anything when you ship), and when offline or on a slow connection the cached
+   copy is used. CACHE only needs changing to clear out files that were removed. */
+var CACHE = "unplugged-v30";
+var CORE = ["./", "index.html", "app.css", "manifest.json",
+  "js/prelock.js", "js/main.js",
+  "js/core/dates.js", "js/core/content.js", "js/core/model.js", "js/core/stats.js", "js/core/pack.js", "js/core/qr.js", "js/core/store.js",
+  "js/ui/base.js", "js/ui/theme.js", "js/ui/native.js", "js/ui/lists.js", "js/ui/tracker.js", "js/ui/statsview.js", "js/ui/mood.js",
+  "js/ui/pledge.js", "js/ui/help.js", "js/ui/share.js", "js/ui/settings.js", "js/ui/notify.js", "js/ui/lock.js",
+  "assets/fonts/bricolage-grotesque-latin-wght-normal.woff2", "assets/fonts/bricolage-grotesque-latin-ext-wght-normal.woff2",
+  "assets/images/favicon.svg", "assets/images/icon.svg", "assets/images/icon-maskable.svg", "assets/images/apple-touch-icon.png",
+  "assets/images/icon-192.png", "assets/images/icon-512.png", "assets/images/icon-maskable-512.png"];
+var WAIT = 3000;
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      /* add one by one so a missing optional file (like favicon.png) can't break install */
-      return Promise.all(CORE.map(function (u) { return c.add(u).catch(function () {}); }));
+      /* one by one, so a single missing file can't break the install */
+      return Promise.all(CORE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }));
     }).then(function () { return self.skipWaiting(); })
   );
 });
@@ -16,24 +25,30 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
-        .map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
 
-/* Serve from cache instantly, refresh the cache in the background. */
-function staleWhileRevalidate(req, fallbackUrl) {
+function networkFirst(req, fallbackUrl) {
   return caches.open(CACHE).then(function (cache) {
-    return cache.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
-        return res;
-      }).catch(function () { return null; });
-      if (hit) return hit;
-      return net.then(function (res) {
-        if (res) return res;
-        return fallbackUrl ? cache.match(fallbackUrl) : Response.error();
+    var net = fetch(req, { cache: "no-cache" }).then(function (res) {
+      if (res && res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    var cached = function () {
+      return cache.match(req, { ignoreSearch: true }).then(function (hit) {
+        return hit || (fallbackUrl ? cache.match(fallbackUrl) : undefined);
+      });
+    };
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(r) { if (!done && r) { done = true; resolve(r); } }
+      /* slow network: use the cached copy, and let the download finish in the background */
+      var t = setTimeout(function () { cached().then(finish); }, WAIT);
+      net.then(function (res) { clearTimeout(t); finish(res); }, function () {
+        clearTimeout(t);
+        cached().then(function (hit) { if (hit) finish(hit); else { done = true; resolve(Response.error()); } });
       });
     });
   });
@@ -43,9 +58,6 @@ self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.origin === self.location.origin) {
-    e.respondWith(staleWhileRevalidate(req, req.mode === "navigate" ? "index.html" : null));
-  } else if (FONT_HOSTS.indexOf(url.hostname) >= 0) {
-    e.respondWith(staleWhileRevalidate(req, null));
-  }
+  if (url.origin !== self.location.origin) return;
+  e.respondWith(networkFirst(req, req.mode === "navigate" ? "index.html" : null));
 });

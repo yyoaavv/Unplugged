@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Unplugged</title>
-<meta name="theme-color" content="#f4f4f2">
+<meta name="theme-color" content="#f2f6f1">
+<meta name="description" content="A private, offline habit tracker.">
 <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
 <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
@@ -11,9 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Unplugged">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&amp;display=swap" rel="stylesheet">
-<script>try{var _s=JSON.parse(localStorage.getItem("reset-tracker-v1"));if(_s&&_s.lock&&_s.lock.h)document.documentElement.classList.add("locked");}catch(e){}</script>
+<link rel="preload" href="assets/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="js/prelock.js"></script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -25,7 +25,7 @@
         <h1 id="siteName">Unplugged</h1>
       </div>
     </div>
-    <button class="panic-btn ic" id="panic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5"></circle><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"></path></svg><span>I need help now</span></button>
+    <button class="panic-btn ic" id="panic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5"></circle><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"></path></svg><span>I need help now</span></button>
   </header>
   <nav class="tabs" aria-label="Sections">
     <button type="button" data-tab="progress" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2M9 3h6"></path></svg><span>Progress</span></button>
@@ -33,12 +33,17 @@
     <button type="button" data-tab="stats" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-7"></path></svg><span>Stats</span></button>
     <button type="button" data-tab="settings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg><span>Settings</span></button>
   </nav>
+
+  <!-- ===== Progress: one card per addiction ===== -->
   <div id="view-progress">
+    <div id="banners"></div>
     <div class="phd"><h2>Your addictions</h2><button id="pAdd" type="button" class="ib" aria-label="Add an addiction" title="Add an addiction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
-    <p class="lbl" id="dragHint" hidden="" style="margin:-6px 0 16px">Drag the handle on a card to change the order.</p>
+    <p class="lbl" id="dragHint" hidden style="margin:-6px 0 16px">Drag the handle on a card to change the order.</p>
     <div class="plist" id="progList"></div>
   </div>
-  <div id="detailBar" hidden="">
+
+  <!-- ===== One addiction's page ===== -->
+  <div id="detailBar" hidden>
     <div class="dtop"><div class="dl"><button class="back" id="dBack" type="button" aria-label="Back to all addictions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><h2 id="dName"></h2></div><button class="ghost ib" id="dEdit" type="button" aria-label="Edit" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 3.6l2 2-9.3 9.3-2.4-2.4z"></path><path d="M8.6 12.6c-2.3-.2-4.1 1.5-4.1 3.6 0 1.1-.6 2-1.7 2.5 3.1 1.1 6.9.6 8-2 .6-1.4.3-2.6-.6-3.5"></path></svg></button></div>
     <div class="subtabs" id="subtabs">
       <button type="button" data-sub="tracker" aria-pressed="true">Overview</button>
@@ -46,34 +51,53 @@
       <button type="button" data-sub="achievements" aria-pressed="false">Awards</button>
     </div>
   </div>
-  <div id="view-today" hidden="">
-    <section><h2 id="todayDate">Today</h2><p class="lbl" id="todaySub" style="margin:0"></p></section>
+
+  <!-- ===== Today ===== -->
+  <div id="view-today" hidden>
+    <section class="today-head"><h2 id="todayDate">Today</h2><p class="lbl" id="todaySub" style="margin:0"></p></section>
+    <section class="pledge" id="pledgeCard">
+      <div class="pledge-copy">
+        <h2>Today's pledge</h2>
+        <p class="pledge-text" id="pledgeText">Just for today, I choose to stay clean.</p>
+        <p class="lbl" id="pledgeHint">Press and hold for 5 seconds to make your pledge.</p>
+      </div>
+      <button type="button" class="hold" id="pledgeBtn" aria-describedby="pledgeHint">
+        <svg class="hold-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="hr-track" cx="60" cy="60" r="54"></circle><circle class="hr-prog" id="pledgeRing" cx="60" cy="60" r="54"></circle></svg>
+        <span class="hold-face"><svg class="hold-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span class="hold-num" id="pledgeNum"></span><span class="hold-lbl" id="pledgeLbl">Hold</span></span>
+      </button>
+    </section>
+    <section class="moodcard" id="todayMood"></section>
     <div id="todayList"></div>
   </div>
-  <div id="view-allstats" hidden="">
-    <section id="asEmpty" hidden=""><h2>No stats yet</h2><p class="lbl" style="margin:0">Add an addiction and the stats for all of them will show up here.</p></section>
+
+  <!-- ===== Stats: everything together ===== -->
+  <div id="view-allstats" hidden>
+    <section id="asEmpty" hidden><h2>No stats yet</h2><p class="lbl" style="margin:0">Add an addiction and the stats for all of them will show up here.</p></section>
     <div id="asMain">
       <section><h2>All together</h2><div class="tiles" id="asTiles"></div></section>
       <div class="phd"><h2>By addiction</h2></div>
       <div id="asList"></div>
     </div>
   </div>
-  <div id="view-tracker" hidden="">
-  <section>
-    <div class="tbig" id="tcBig" data-live="big" data-i="0"></div>
-    <div class="tsmall" id="tcSmall" data-live="small" data-i="0"></div>
+
+  <!-- ===== Overview of one addiction ===== -->
+  <div id="view-tracker" hidden>
+  <section class="timer-card">
+    <div class="tbig" id="tcBig" data-live="big"></div>
+    <div class="tsmall" id="tcSmall" data-live="small"></div>
     <div class="lbl" id="tcSince" style="margin-top:10px"></div>
+    <div class="saved" id="tcSaved" hidden></div>
   </section>
-  <div class="remind" id="planCard" hidden=""></div>
-  <div class="remind" id="remBanner" hidden=""><b>Daily check-in</b><p>You haven't logged today yet. How did it go?</p></div>
+  <div class="remind" id="planCard" hidden></div>
+  <div class="remind" id="remBanner" hidden><b>Daily check-in</b><p>You haven't logged today yet. How did it go?</p></div>
   <div class="layout">
   <div class="col">
 
   <section>
     <div class="streak">
       <div><div class="big" id="cur">0</div><div class="lbl">days in a row</div></div>
-      <div><div style="font-size:2rem;font-weight:800" id="best">0</div><div class="lbl">best streak</div></div>
-      <div><div style="font-size:2rem;font-weight:800" id="total">0</div><div class="lbl">clean days total</div></div>
+      <div><div class="mid-num" id="best">0</div><div class="lbl">best streak</div></div>
+      <div><div class="mid-num" id="total">0</div><div class="lbl">clean days total</div></div>
     </div>
     <div class="next">
       <div class="lbl" id="nextLbl"></div>
@@ -84,16 +108,16 @@
   <section>
     <h2 id="logTitle">Today</h2>
     <div class="today" id="todayLabel"></div>
-    <div class="row" style="align-items: center;">
-      <button class="clean ic" id="btnClean"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span>I stayed clean</span></button>
-      <button class="slip ic" id="btnSlip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>I slipped</span></button>
+    <div class="row" style="align-items:center">
+      <button class="clean ic" id="btnClean" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span>I stayed clean</span></button>
+      <button class="slip ic" id="btnSlip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>I slipped</span></button>
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="ghost ib" id="btnClear" aria-label="Clear this day" title="Clear this day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
-      <button class="ghost ib" id="btnDetails" disabled aria-label="Slip details" title="Slip details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></button>
-      <button class="ghost ib" id="btnToday" disabled aria-label="Back to today" title="Back to today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 10h18"></path><circle cx="12" cy="15" r="2" fill="currentColor"></circle></svg></button>
+      <button class="ghost ib" id="btnClear" type="button" aria-label="Clear this day" title="Clear this day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
+      <button class="ghost ib" id="btnDetails" type="button" disabled aria-label="Slip details" title="Slip details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></button>
+      <button class="ghost ib" id="btnToday" type="button" disabled aria-label="Back to today" title="Back to today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 10h18"></path><circle cx="12" cy="15" r="2" fill="currentColor"></circle></svg></button>
     </div>
-    <p class="lbl" style="margin:12px 0 0">Tip: pick any past day on the calendar to fix or fill in your log.</p>
+    <p class="lbl" style="margin:12px 0 0">Days you don't log count as clean. Pick any day on the calendar to fix it.</p>
   </section>
 
   <section>
@@ -124,59 +148,51 @@
     </div>
     <div class="grid" id="dows"></div>
     <div class="grid" id="cal" style="margin-top:6px"></div>
-    <div class="legend"><span><i style="background:var(--clean)"></i>Clean</span><span><i style="background:var(--tint,var(--bg));border:1.5px solid var(--tline,var(--line));box-sizing:border-box"></i>Slipped</span></div>
-  <div style="margin-top: 14px; display: flex; justify-content: flex-end;"><button class="ghost sm ic" id="btnRangeToggle" type="button" onclick="var b=document.getElementById('rangeBox');b.hidden=!b.hidden;"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 10h18M7 15h10"></path></svg><span>Log a range of days</span></button></div><div id="rangeBox" hidden="" style="margin-top: 14px; padding-top: 14px; border-top: 1.5px solid var(--line);">
-    <h2>Log a range of days</h2>
-    <p class="lbl">Fill in many days at once, like a week you forgot to log.</p>
-    <div class="row range">
-      <label>From<input type="date" id="rFrom"></label>
-      <label>To<input type="date" id="rTo"></label>
+    <div class="legend" data-legend="calendar"></div>
+    <div class="range-toggle"><button class="ghost sm ic" id="btnRangeToggle" type="button" aria-expanded="false" aria-controls="rangeBox"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 10h18M7 15h10"></path></svg><span>Log a range of days</span></button></div>
+    <div id="rangeBox" hidden>
+      <h2>Log a range of days</h2>
+      <p class="lbl">Fill in many days at once, like a week you need to fix.</p>
+      <div class="row range">
+        <label>From<input type="date" id="rFrom"></label>
+        <label>To<input type="date" id="rTo"></label>
+      </div>
+      <div class="row" style="margin-top:14px;align-items:center">
+        <button class="clean ic" id="rClean" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span>Mark all clean</span></button>
+        <button class="slip ic" id="rSlip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>Mark all slipped</span></button>
+        <button class="ghost ib" id="rClear" type="button" aria-label="Clear range" title="Clear range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
+      </div>
     </div>
-    <div class="row" style="margin-top: 14px; align-items: center;">
-      <button class="clean ic" id="rClean"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span>Mark all clean</span></button>
-      <button class="slip ic" id="rSlip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>Mark all slipped</span></button>
-      <button class="ghost ib" id="rClear" aria-label="Clear range" title="Clear range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
-    </div>
-  </div></section>
-
-  
-
+  </section>
+  <section class="moodcard" id="dayMood"></section>
   </div>
   </div>
   <section style="margin-top:20px">
     <h2>Why I'm doing this</h2>
     <p class="lbl" style="margin-bottom:8px">What kind of habit is this? This sets the suggested reasons and tips in the help panel.</p>
     <div class="chips" id="focusChips" role="group" aria-label="What you're quitting" style="margin-bottom:8px"></div>
-    <p class="note" id="focusNote" hidden="" style="margin:0 0 14px"></p>
+    <p class="note" id="focusNote" hidden style="margin:0 0 14px"></p>
     <p class="lbl" style="margin:14px 0 8px">Pick the reasons that fit you. They'll pop up when you tap "I need help now".</p>
     <div class="chips" id="reasonChips" role="group" aria-label="Built-in reasons"></div>
     <div id="pickedList"></div>
     <p class="lbl" style="margin:18px 0 8px">Anything else, in your own words:</p>
-    <textarea id="reasons" placeholder="My reasons..."></textarea>
+    <textarea id="reasons" placeholder="My reasons..." maxlength="5000"></textarea>
   </section>
-
   </div>
 
-  <div id="view-achievements" hidden="">
+  <!-- ===== Awards ===== -->
+  <div id="view-achievements" hidden>
     <section>
       <div class="streak"><div><div class="big" id="achCount">0</div><div class="lbl" id="achOf"></div></div></div>
       <div class="bar" style="margin-top:16px"><i id="achBar"></i></div>
     </section>
-    <section>
-      <h2>Streak milestones</h2>
-      <div class="badges" id="achStreak"></div>
-    </section>
-    <section>
-      <h2>More awards</h2>
-      <div class="badges" id="achMore"></div>
-    </section>
+    <section><h2>Streak milestones</h2><div class="badges" id="achStreak"></div></section>
+    <section><h2>More awards</h2><div class="badges" id="achMore"></div></section>
   </div>
 
-  <div id="view-stats" hidden="">
-    <section>
-      <h2>Overview</h2>
-      <div class="tiles" id="tiles"></div>
-    </section>
+  <!-- ===== Stats of one addiction ===== -->
+  <div id="view-stats" hidden>
+    <section><h2>Overview</h2><div class="tiles" id="tiles"></div></section>
     <div class="layout">
       <div class="col">
         <section>
@@ -190,7 +206,7 @@
           <h2>By weekday</h2>
           <div class="wk" id="wk"></div>
           <p class="lbl" id="wkNote" style="margin:14px 0 0"></p>
-          <div class="legend"><span><i style="background:var(--clean)"></i>Clean</span><span><i style="background:var(--tint,var(--bg));border:1.5px solid var(--tline,var(--line));box-sizing:border-box"></i>Slipped</span></div>
+          <div class="legend" data-legend="two"></div>
         </section>
       </div>
       <div class="col">
@@ -206,26 +222,51 @@
         </section>
       </div>
     </div>
-    <section style="margin-top:20px">
-      <h2>What leads to slips</h2>
-      <p class="lbl" id="trigNote" style="margin:0 0 14px"></p>
-      <div id="trigInsights"></div>
-      <div id="trigBars"></div>
-    </section>
-    <section style="margin-top:20px">
-      <h2>Do urges really fade?</h2>
-      <p class="lbl" id="fadeNote" style="margin:0 0 14px"></p>
-      <div id="fadeInsight"></div>
-      <div id="fadeBars"></div>
-    </section>
+    <div class="layout" style="margin-top:20px">
+      <div class="col">
+        <section>
+          <h2>What leads to slips</h2>
+          <p class="lbl" id="trigNote" style="margin:0 0 14px"></p>
+          <div id="trigInsights"></div>
+          <div id="trigBars"></div>
+        </section>
+      </div>
+      <div class="col">
+        <section>
+          <h2>When urges hit</h2>
+          <p class="lbl" id="urgeNote" style="margin:0 0 14px"></p>
+          <div id="urgeInsights"></div>
+          <div id="urgeBars"></div>
+        </section>
+      </div>
+    </div>
+    <div class="layout" style="margin-top:20px">
+      <div class="col">
+        <section>
+          <h2>Do urges really fade?</h2>
+          <p class="lbl" id="fadeNote" style="margin:0 0 14px"></p>
+          <div id="fadeInsight"></div>
+          <div id="fadeBars"></div>
+        </section>
+      </div>
+      <div class="col">
+        <section>
+          <h2>Mood and slips</h2>
+          <p class="lbl" id="moodNote" style="margin:0 0 14px"></p>
+          <div id="moodInsight"></div>
+          <div id="moodBars"></div>
+        </section>
+      </div>
+    </div>
     <section style="margin-top:20px">
       <h2>Your <span class="dsk">year</span><span class="mob">last 6 months</span></h2>
       <div class="heatwrap" id="heatwrap"><div class="hm" id="hm"></div><div class="heat" id="heat"></div></div>
-      <div class="legend"><span><i style="background:var(--clean)"></i>Clean</span><span><i style="background:var(--tint,var(--bg));border:1.5px solid var(--tline,var(--line));box-sizing:border-box"></i>Slipped</span><span><i style="background:var(--line)"></i>Not logged</span></div>
+      <div class="legend" data-legend="three"></div>
     </section>
   </div>
 
-  <div id="view-settings" class="set layout" hidden="">
+  <!-- ===== Settings ===== -->
+  <div id="view-settings" class="set layout" hidden>
     <div class="col">
     <section>
       <h2>Appearance</h2>
@@ -237,19 +278,17 @@
       </div>
       <p class="lbl" style="margin-top:20px">Theme: <strong id="themeName"></strong></p>
       <div class="themes" id="accSeg" role="group" aria-label="Themes"></div>
-      <div id="customBox" hidden="" style="margin-top:18px">
+      <div id="customBox" hidden style="margin-top:18px">
         <p class="lbl">Pick your own color. If it is too light or too dark to read, it is nudged slightly.</p>
-        <div class="row range">
-          <label>Main color<input type="color" id="cAcc"></label>
-        </div>
+        <div class="row range"><label>Main color<input type="color" id="cAcc"></label></div>
         <div class="row" style="margin-top:14px"><button class="ghost" id="cReset" type="button">Reset custom color</button></div>
       </div>
     </section>
     <section>
       <h2>Daily reminder</h2>
-      <p class="lbl">A nudge at the same time every day to check in.</p>
+      <p class="lbl">A nudge at the same time every day to check in. It only comes if something isn't logged yet.</p>
       <div class="seg" style="align-items:center">
-        <span id="remSeg" style="display:contents">
+        <span id="remSeg" class="segset">
           <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
           <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
         </span>
@@ -259,10 +298,21 @@
       <p class="lbl" id="remNote" style="margin:12px 0 0"></p>
     </section>
     <section>
+      <h2>Money and time saved</h2>
+      <p class="lbl">Show how much money and time each clean day saves. Set the amounts for each addiction with its edit button.</p>
+      <div class="seg" style="align-items:center">
+        <span id="moneySeg" class="segset">
+          <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
+          <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
+        </span>
+      </div>
+      <div class="row range" id="curBox" style="margin-top:14px"><label>Currency<select id="curSel"></select></label></div>
+    </section>
+    <section>
       <h2>Celebrations</h2>
       <p class="lbl">A short celebration when you reach a streak milestone.</p>
       <div class="seg" style="align-items:center">
-        <span id="celeSeg" style="display:contents">
+        <span id="celeSeg" class="segset">
           <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
           <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
         </span>
@@ -271,7 +321,7 @@
     </section>
     <section>
       <h2>Move to a new phone</h2>
-      <p class="lbl">Move your log, reasons and settings to another device. Show the QR code, scan it with the new phone's camera, open the link, then tap Import.</p>
+      <p class="lbl">Move your log, reasons, notes and settings to another device. Show the QR code, scan it with the new phone's camera, open the link, then tap Import.</p>
       <div class="foot">
         <button class="ghost ib" id="mvQR" type="button" aria-label="Show QR code" title="Show QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h2.5v2.5H14zM19 14h2M14 19.5h2.5M18.5 18.5H21V21h-2.5z"></path></svg></button>
         <button class="ghost ib" id="mvLink" type="button" aria-label="Copy link" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg></button>
@@ -285,17 +335,17 @@
       <p class="lbl" id="lockStatus">Protect Unplugged with a PIN. It asks for the PIN every time you open the app.</p>
       <div class="foot" id="lockBtns">
         <button class="ghost" id="lockSet" type="button">Set a PIN</button>
-        <button class="ghost" id="lockChange" type="button" hidden="">Change PIN</button>
-        <button class="ghost" id="lockOff" type="button" hidden="">Turn off</button>
+        <button class="ghost" id="lockChange" type="button" hidden>Change PIN</button>
+        <button class="ghost" id="lockOff" type="button" hidden>Turn off</button>
       </div>
-      <div id="pinForm" hidden="">
+      <div id="pinForm" hidden>
         <label id="pinCurW">Current PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="pinCur"></label>
         <label id="pinNewW">New PIN (4 to 8 digits)<input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="pinNew"></label>
         <label id="pinNew2W">Repeat new PIN<input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="pinNew2"></label>
         <div class="foot"><button class="clean" id="pinSave" type="button">Save</button><button class="ghost" id="pinCancel" type="button">Cancel</button></div>
       </div>
       <p class="lbl" id="pinMsg" role="status"></p>
-      <div id="lockAfterBox" hidden="">
+      <div id="lockAfterBox" hidden>
         <p class="lbl" style="margin-top:8px">Lock the app</p>
         <div class="seg" id="lockAfter">
           <button type="button" class="ghost" data-a="0" aria-pressed="false">Right away</button>
@@ -307,23 +357,31 @@
     </section>
     <section>
       <h2>Your data</h2>
-      <p class="lbl">Your log lives only in this browser. Export a backup before clearing your browser data or switching devices.</p>
+      <p class="lbl">Your log lives only on this device. Export a backup before clearing your browser data or switching devices.</p>
+      <p class="lbl" id="backupLine"></p>
       <div class="foot">
-        <button class="ghost ib" id="export" aria-label="Export backup" title="Export backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
-        <button class="ghost ib" id="import" aria-label="Import backup" title="Import backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></button>
-        <button class="ghost ib" id="reset" aria-label="Erase everything" title="Erase everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
+        <button class="ghost ib" id="export" type="button" aria-label="Export backup" title="Export backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
+        <button class="ghost ib" id="import" type="button" aria-label="Import backup" title="Import backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></button>
+        <button class="ghost ib" id="reset" type="button" aria-label="Erase everything" title="Erase everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button>
       </div>
-      <input type="file" id="file" accept="application/json" hidden="">
+      <input type="file" id="file" accept="application/json,.json,text/plain" hidden>
+    </section>
+    <section id="archBox" hidden>
+      <h2>Archived</h2>
+      <p class="lbl">Archived addictions are hidden everywhere else but keep all their data. Bring one back any time.</p>
+      <div id="archList"></div>
     </section>
     <section id="installBox">
       <h2>Install the app</h2>
       <p class="lbl">Add Unplugged to your home screen for a full-screen app with no browser bar. It works offline too.</p>
-      <div class="foot"><button class="ghost" id="install" type="button" hidden="">Install Unplugged</button></div>
+      <div class="foot"><button class="ghost" id="install" type="button" hidden>Install Unplugged</button></div>
+      <p class="lbl" style="margin:12px 0 8px">On Android you can also get the app as a file. Open the download, then allow installing from this source when your phone asks.</p>
+      <div class="foot"><a class="btn ghost" id="apkLink" href="https://github.com/yyoaavv/Unplugged/releases/latest/download/Unplugged.apk" download>Download the Android app (APK)</a></div>
       <p class="lbl" id="installHint" style="margin:0"></p>
     </section>
     <section>
       <h2>Share your progress</h2>
-      <p class="lbl">Make a read-only snapshot for someone you trust, like an accountability partner. It shows your streaks and which days were clean or slipped. It never includes your reasons, triggers or notes, but it does show the name of each addiction you track.</p>
+      <p class="lbl">Make a read-only snapshot for someone you trust, like an accountability partner. It shows your streaks, which days were clean or slipped and how many urges you rode out. It never includes your reasons, triggers or notes, but it does show the name of each addiction you track.</p>
       <div class="foot">
         <button class="ghost ib" id="shLink" type="button" aria-label="Share link" title="Share link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"></circle><circle cx="6" cy="12" r="2.6"></circle><circle cx="18" cy="19" r="2.6"></circle><path d="M8.3 13.3l7.4 4.4M15.7 6.3l-7.4 4.4"></path></svg></button>
         <button class="ghost ib" id="shQR" type="button" aria-label="Show QR code" title="Show QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h2.5v2.5H14zM19 14h2M14 19.5h2.5M18.5 18.5H21V21h-2.5z"></path></svg></button>
@@ -332,7 +390,9 @@
     </section>
     </div>
   </div>
-  <div id="view-help" hidden="">
+
+  <!-- ===== Help panel ===== -->
+  <div id="view-help" hidden>
     <div class="phead">
       <button class="back" id="closeX" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
       <div>
@@ -340,7 +400,8 @@
         <p class="sub">An urge peaks and fades, usually within 10-15 minutes. You don't have to fight it forever, just through this window.</p>
       </div>
     </div>
-    <div class="remind" id="remind" hidden=""></div>
+    <div class="remind" id="remind" hidden></div>
+    <p class="note" id="helpNoItem" hidden style="margin:0 0 20px">Add an addiction on the Progress tab and the urges you ride out will be counted here.</p>
     <section id="rateBox">
       <h2>How strong is the urge right now?</h2>
       <p class="lbl" style="margin:0 0 10px">Optional. 1 is faint, 10 is overwhelming.</p>
@@ -362,13 +423,13 @@
       <section>
         <h2>Ride it out</h2>
         <div class="mid">
-          <div class="timer" id="timer">10:00</div>
+          <div class="timer-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="hr-track" cx="60" cy="60" r="54"></circle><circle class="hr-prog" id="timerRing" cx="60" cy="60" r="54"></circle></svg><div class="timer" id="timer">10:00</div></div>
           <div class="row" style="justify-content:center;margin-top:10px">
-            <button id="tStart">Start 10 minutes</button>
-            <button class="ghost ib" id="tStop" aria-label="Reset timer" title="Reset timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
+            <button id="tStart" type="button">Start 10 minutes</button>
+            <button class="ghost ib" id="tStop" type="button" aria-label="Reset timer" title="Reset timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
           </div>
           <div class="tlen" id="tlenBox"><span class="chips" id="timerLen" role="group" aria-label="Timer length" style="margin:0;justify-content:center"></span><label>Custom <input type="number" id="tCustom" min="1" max="120" inputmode="numeric" aria-label="Custom minutes"> min</label></div>
-          <p class="lbl" id="rodeHint" hidden="" style="text-align:center;margin:12px 0 0">You made it through. Tap "I rode it out" below to log the win.</p>
+          <p class="lbl" id="rodeHint" hidden style="text-align:center;margin:12px 0 0">You made it through. Tap "I rode it out" below to log the win.</p>
         </div>
       </section>
       <section class="wide">
@@ -380,11 +441,13 @@
         <div class="reasons-box" id="myReasons"></div>
       </section>
     </div>
-    <section id="afterBox" hidden="" style="margin-top:20px">
+    <section id="afterBox" hidden style="margin-top:20px">
       <h2>Nice. How strong is the urge now?</h2>
       <p class="lbl" style="margin:0 0 10px">Optional. This is how the app shows you that urges fade.</p>
       <div class="chips rate" id="rateAfter" role="group" aria-label="Urge strength after riding it out"></div>
-      <button class="ghost" id="rateSkip" type="button">Skip</button>
+      <p class="lbl" style="margin:14px 0 10px">What set it off? (optional)</p>
+      <div class="chips" id="urgeTrig" role="group" aria-label="What set off the urge"></div>
+      <div class="foot"><button class="clean" id="rateSave" type="button">Save</button><button class="ghost" id="rateSkip" type="button">Skip</button></div>
     </section>
     <div class="row" id="rodeRow" style="margin-top:20px">
       <button id="btnRode" class="clean" type="button">I rode it out</button>
@@ -400,7 +463,7 @@
   <button type="button" data-tab="settings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg><span>Settings</span></button>
 </nav>
 
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
 
 <div id="lock" role="dialog" aria-modal="true" aria-label="Unplugged is locked">
   <div class="lockbox">
@@ -413,7 +476,7 @@
   </div>
 </div>
 
-<div id="cele" role="dialog" aria-modal="true" aria-label="Milestone reached" hidden="">
+<div id="cele" role="dialog" aria-modal="true" aria-label="Milestone reached" hidden>
   <canvas id="confetti" aria-hidden="true"></canvas>
   <div class="cele-card">
     <div class="cele-num" id="celeNum">7</div>
@@ -427,9 +490,11 @@
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Slip follow-up">
   <div class="sheet-panel" id="sheetPanel" tabindex="-1">
     <div class="sheet-grip" aria-hidden="true"></div>
-    <div class="survey" id="survey" hidden="">
-      <h3>What was going on?</h3>
+    <div class="survey" id="survey" hidden>
+      <h3 id="svTitle">What was going on?</h3>
       <p class="lbl" style="margin:0">Optional. Tap anything that fits, it saves as you go.</p>
+      <p class="sg">What time did it happen?</p>
+      <div class="svtime"><input type="time" id="svTime" aria-label="Time of the slip"><span class="lbl" id="svTimeNote"></span></div>
       <p class="sg">Trigger</p>
       <div class="chips" id="svTrig" role="group" aria-label="Triggers"></div>
       <p class="sg">Where</p>
@@ -438,7 +503,7 @@
       <div class="chips" id="svWhen" role="group" aria-label="Time of day"></div>
       <div class="foot"><button type="button" class="clean" id="svDone">Done</button></div>
     </div>
-    <div class="survey" id="recover" hidden="">
+    <div class="survey" id="recover" hidden>
       <h3>Be kind to yourself</h3>
       <p class="lbl" id="recMsg" style="margin:0"></p>
       <p class="sg">What will I do differently next time? (optional)</p>
@@ -450,7 +515,7 @@
   </div>
 </div>
 
-<div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askMsg" hidden="">
+<div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askMsg" hidden>
   <div class="ask-card">
     <p id="askMsg"></p>
     <div class="xrow"><button id="askNo" class="ghost" type="button">Cancel</button><button id="askYes" type="button">OK</button></div>
@@ -467,7 +532,25 @@
   </div>
 </div>
 
-<script src="app.js"></script>
-
-
+<script src="js/core/dates.js"></script>
+<script src="js/core/content.js"></script>
+<script src="js/core/model.js"></script>
+<script src="js/core/stats.js"></script>
+<script src="js/core/pack.js"></script>
+<script src="js/core/qr.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/ui/base.js"></script>
+<script src="js/ui/theme.js"></script>
+<script src="js/ui/native.js"></script>
+<script src="js/ui/lists.js"></script>
+<script src="js/ui/tracker.js"></script>
+<script src="js/ui/statsview.js"></script>
+<script src="js/ui/mood.js"></script>
+<script src="js/ui/pledge.js"></script>
+<script src="js/ui/help.js"></script>
+<script src="js/ui/share.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/ui/notify.js"></script>
+<script src="js/ui/lock.js"></script>
+<script src="js/main.js"></script>
 </body></html>
