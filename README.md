@@ -105,7 +105,7 @@ All the icons use the same colors: the robot in sage `#7DA487` on a soft `#f2f6f
 The repository includes a GitHub Actions workflow that builds the APK for you, with no tools to install.
 
 1. Push to `main`. **Build Android APK** runs on every push (or press **Run workflow** in the **Actions** tab). It takes about 5 minutes.
-2. When a signing key is set up (below), the APK is published as the **latest release**, and the download link at the top of this README always points to it.
+2. Every push to `main` publishes the APK as the **latest release**. The download link at the top of this README and the **Download the Android app** button in Settings both point to it. Without a signing key (below) it is a debug build, which can't update over an older install.
 3. Open the APK on your phone and allow installing from unknown sources.
 
 Every build gets a higher version number, so a new APK installs over the old one and keeps all your data.

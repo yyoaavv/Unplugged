@@ -23,9 +23,9 @@ section{background:var(--card);border-radius:14px;padding:22px;margin-bottom:20p
 .big{font-size:4.5rem;font-weight:800;line-height:.9;letter-spacing:-.04em;color:var(--atext)}
 .lbl{color:var(--mute);font-size:.95rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
-button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 18px;cursor:pointer;color:var(--on);background:var(--accent)}
+button,a.btn{font:inherit;text-decoration:none;display:inline-block;font-weight:600;border:0;border-radius:12px;padding:12px 18px;cursor:pointer;color:var(--on);background:var(--accent)}
 button.clean{background:var(--clean)}button.slip{background:var(--slip);color:var(--onslip)}
-button.ghost{background:var(--tint,transparent);color:var(--ink);border:1.5px solid var(--tline,var(--line))}
+button.ghost,a.btn.ghost{background:var(--tint,transparent);color:var(--ink);border:1.5px solid var(--tline,var(--line))}
 button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .today{color:var(--mute);margin-bottom:12px}
 .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}

@@ -103,13 +103,15 @@ jobs:
           name: Unplugged-APK
           path: Unplugged.apk
 
-      # Only signed builds are published, so the download link always gives an APK that updates cleanly.
+      # Always published, so the download button on the site works. Signed builds update
+      # cleanly over each other; without a signing key the APK is a debug build and
+      # an existing install has to be removed first (back up your data before that).
       - name: Publish as the latest release
-        if: env.HAS_KEY == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest Unplugged.apk --target "$GITHUB_SHA" --latest \
             --title "Unplugged (build ${{ github.run_number }})" \
-            --notes "Android app, version 1.0.${{ github.run_number }}. Download Unplugged.apk below and open it on your phone."
+            --notes "Android app, version 1.0.${{ github.run_number }}. Download Unplugged.apk below and open it on your phone. ${{ env.HAS_KEY != 'true' && 'This build is not signed with a fixed key, so installing it over an older copy needs the old one removed first. Export a backup before that.' || '' }}"
