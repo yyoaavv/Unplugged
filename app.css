@@ -521,3 +521,19 @@ ul.acts li{animation:rise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc
   button,.acard,.asr,.hold,.hold-face,.timer-ring .hr-prog{transition:none!important}
   .acard:hover,.asr:hover{transform:none}
 }
+
+/* ---------- Smart nudge, weekly recap, plans ---------- */
+.riskbar{display:block;width:100%;text-align:start;background:var(--card);color:var(--ink);border:0;border-inline-start:6px solid var(--slip);border-radius:14px;padding:14px 18px;margin-bottom:16px;font-weight:400;animation:slidein .35s cubic-bezier(.2,.8,.2,1)}
+.riskbar[hidden]{display:none}
+.riskbar b{display:block;margin-bottom:2px}
+.riskbar span{color:var(--mute);font-size:.95rem}
+.recap{border-inline-start:6px solid var(--accent);animation:slidein .35s cubic-bezier(.2,.8,.2,1)}
+.recap[hidden]{display:none}
+.recap .foot{margin-top:14px;justify-content:flex-start}
+.rrow{margin:6px 0 0}
+.planrow{display:block;margin-bottom:12px}
+.planrow .pl{display:block;font-weight:600;margin-bottom:4px;font-size:.95rem}
+.planrow input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.rsn.plan{margin-bottom:8px}
+#langSel{width:100%;max-width:340px}
+@media (prefers-reduced-motion:reduce){.riskbar,.recap{animation:none!important}}

@@ -18,7 +18,7 @@
     helpItem = it;
     helpPrev = { tab: app.tab, detail: app.detail, sel: app.data.sel };
     if (it) { it.helped++; app.data.sel = it.id; app.save(); app.sync(it, false); }
-    fillReasons(it); fillTips(it); resetRate();
+    fillReasons(it); fillTips(it); UP.plans.fillHelp(it); resetRate();
     $("helpNoItem").hidden = !!it; $("rateBox").hidden = !it; $("btnRode").hidden = !it;
     app.tab = "help"; app.showView(true); app.scrollTop(); breathe();
   }

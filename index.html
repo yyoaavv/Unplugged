@@ -37,6 +37,8 @@
   <!-- ===== Progress: one card per addiction ===== -->
   <div id="view-progress">
     <div id="banners"></div>
+    <button class="riskbar" id="riskBar" type="button" hidden></button>
+    <section class="recap" id="recapCard" hidden></section>
     <div class="phd"><h2>Your addictions</h2><button id="pAdd" type="button" class="ib" aria-label="Add an addiction" title="Add an addiction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
     <p class="lbl" id="dragHint" hidden style="margin:-6px 0 16px">Drag the handle on a card to change the order.</p>
     <div class="plist" id="progList"></div>
@@ -74,6 +76,7 @@
   <div id="view-allstats" hidden>
     <section id="asEmpty" hidden><h2>No stats yet</h2><p class="lbl" style="margin:0">Add an addiction and the stats for all of them will show up here.</p></section>
     <div id="asMain">
+      <section id="recapStats"><h2>Your week</h2><div id="recapBody"></div></section>
       <section><h2>All together</h2><div class="tiles" id="asTiles"></div></section>
       <div class="phd"><h2>By addiction</h2></div>
       <div id="asList"></div>
@@ -178,6 +181,11 @@
     <p class="lbl" style="margin:18px 0 8px">Anything else, in your own words:</p>
     <textarea id="reasons" placeholder="My reasons..." maxlength="5000"></textarea>
   </section>
+  <section style="margin-top:20px" id="planSec">
+    <h2>If-then plans</h2>
+    <p class="lbl" style="margin-bottom:12px">Decide now what you'll do when a trigger hits. Your plans show up in the help panel when you need them.</p>
+    <div id="planRows"></div>
+  </section>
   </div>
 
   <!-- ===== Awards ===== -->
@@ -269,6 +277,11 @@
   <div id="view-settings" class="set layout" hidden>
     <div class="col">
     <section>
+      <h2>Language</h2>
+      <label class="lbl" for="langSel" style="display:block;margin-bottom:8px">Choose the language of the app</label>
+      <select id="langSel"></select>
+    </section>
+    <section>
       <h2>Appearance</h2>
       <p class="lbl">Light or dark mode</p>
       <div class="seg" id="modeSeg">
@@ -296,6 +309,23 @@
       </div>
       <div class="row range" style="margin-top:14px"><label>Time<input type="time" id="remTime"></label></div>
       <p class="lbl" id="remNote" style="margin:12px 0 0"></p>
+    </section>
+    <section>
+      <h2>Smart nudges</h2>
+      <p class="lbl">Unplugged learns when your urges and slips usually hit. Around that time it shows a gentle heads-up with your reasons and plans one tap away. It needs about five urges or slips logged with a time, and it all stays on your device.</p>
+      <div class="seg"><span id="riskSeg" class="segset">
+        <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
+        <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
+      </span></div>
+      <p class="lbl" id="riskNote" style="margin:12px 0 0"></p>
+    </section>
+    <section>
+      <h2>Weekly recap</h2>
+      <p class="lbl">A short look back at your last 7 days: clean days, slips, urges you rode out and your mood. With the daily reminder on, the Android app also sends it on Sunday evening.</p>
+      <div class="seg"><span id="recapSeg" class="segset">
+        <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
+        <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
+      </span></div>
     </section>
     <section>
       <h2>Money and time saved</h2>
@@ -359,6 +389,14 @@
       <h2>Your data</h2>
       <p class="lbl">Your log lives only on this device. Export a backup before clearing your browser data or switching devices.</p>
       <p class="lbl" id="backupLine"></p>
+      <div id="autoBox" hidden style="margin:0 0 16px">
+        <p class="lbl">Automatic backup: once a week the app saves a copy of your data in your phone's Documents folder, in a folder called Unplugged. It keeps the latest eight.</p>
+        <div class="seg"><span id="autoSeg" class="segset">
+          <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
+          <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
+        </span></div>
+        <p class="lbl" id="autoNote" style="margin:12px 0 0"></p>
+      </div>
       <div class="foot">
         <button class="ghost ib" id="export" type="button" aria-label="Export backup" title="Export backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
         <button class="ghost ib" id="import" type="button" aria-label="Import backup" title="Import backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></button>
@@ -439,6 +477,7 @@
       <section class="wide">
         <h2>Your reasons</h2>
         <div class="reasons-box" id="myReasons"></div>
+        <div id="planHelp" hidden style="margin-top:16px"><h3 style="margin:0 0 8px;font-size:1rem">Your plans</h3><div id="planHelpList"></div></div>
       </section>
     </div>
     <section id="afterBox" hidden style="margin-top:20px">
@@ -546,11 +585,15 @@
 <script src="js/ui/tracker.js"></script>
 <script src="js/ui/statsview.js"></script>
 <script src="js/ui/mood.js"></script>
+<script src="js/ui/plans.js"></script>
+<script src="js/ui/insights.js"></script>
 <script src="js/ui/pledge.js"></script>
 <script src="js/ui/help.js"></script>
 <script src="js/ui/share.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/notify.js"></script>
 <script src="js/ui/lock.js"></script>
+<script src="js/ui/backup.js"></script>
+<script src="js/ui/widget.js"></script>
 <script src="js/main.js"></script>
 </body></html>
