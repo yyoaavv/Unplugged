@@ -35,7 +35,7 @@
     var rows = it ? C.TRIG.filter(function (x) { return it.plans[x[0]]; }) : [];
     $("planHelp").hidden = !rows.length;
     rows.forEach(function (x) {
-      var d = mk("div", "rsn plan"); d.appendChild(mk("b", null, x[1])); d.appendChild(mk("span", null, it.plans[x[0]])); box.appendChild(d);
+      var d = mk("div", "rsn plan"); d.appendChild(mk("b", null, x[1])); var ps = mk("span", null, it.plans[x[0]]); ps.setAttribute("data-notr", ""); d.appendChild(ps); box.appendChild(d);
     });
   }
 

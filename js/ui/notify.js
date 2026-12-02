@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var UP = window.UP, D = UP.dates, M = UP.model, app = UP.app, ui = UP.ui, $ = ui.$, N = UP.native;
-  var NATIVE = N.NATIVE, DAYS_AHEAD = 14, MAX_ITEMS = 20, BASE_ID = 1000, RECAP_ID = 4000, RISK_ID = 5000, S = UP.stats;
+  var T = function (x) { return UP.i18n.t(x); }, NATIVE = N.NATIVE, DAYS_AHEAD = 14, MAX_ITEMS = 20, BASE_ID = 1000, RECAP_ID = 4000, RISK_ID = 5000, S = UP.stats;
   function LN() { return N.plugin("LocalNotifications"); }
 
   function remTime() { return app.data.s.remind.t; }
@@ -16,8 +16,8 @@
   }
   function unlogged() { return app.items().filter(function (it) { return !it.log[app.today]; }); }
   function bodyFor(list) {
-    if (list.length <= 1) return "Time for today's check-in. How did it go?";
-    return "Not logged yet: " + list.map(function (it) { return it.name; }).join(", ") + ".";
+    if (list.length <= 1) return T("Time for today's check-in. How did it go?");
+    return T("Not logged yet: " + list.map(function (it) { return it.name; }).join(", ") + ".");
   }
 
   /* ---------- Browser ---------- */
@@ -54,7 +54,7 @@
   function registerTypes(n) {
     if (typesReady) return Promise.resolve();
     typesReady = true;
-    return Promise.resolve(n.registerActionTypes({ types: [{ id: "checkin", actions: [{ id: "clean", title: "I stayed clean" }, { id: "slip", title: "I slipped" }] }] })).catch(function () {});
+    return Promise.resolve(n.registerActionTypes({ types: [{ id: "checkin", actions: [{ id: "clean", title: T("I stayed clean") }, { id: "slip", title: T("I slipped") }] }] })).catch(function () {});
   }
   function schedule() {
     var n = LN(); if (!NATIVE || !n) return Promise.resolve(false);
@@ -71,7 +71,7 @@
           for (d = 0; d < DAYS_AHEAD; d++) {
             var day = D.addDays(app.today, d), at = D.atTime(day, D.pad(w.hour) + ":00") - 30 * 60000;
             if (at <= now + 30000 || (w.dow !== null && D.parse(day).getDay() !== w.dow)) continue;
-            list.push({ id: RISK_ID + d * MAX_ITEMS + idx, title: items.length > 1 ? it.name : "Unplugged", body: "Urges often hit around this time. Your reasons and plans are one tap away.",
+            list.push({ id: RISK_ID + d * MAX_ITEMS + idx, title: items.length > 1 ? it.name : "Unplugged", body: T("Urges often hit around this time. Your reasons and plans are one tap away."),
               schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true, extra: { help: true, item: it.id }, group: "nudge" });
           }
         });
@@ -81,7 +81,7 @@
         for (d = 0, i = 0; d < DAYS_AHEAD && i < 2; d++) {
           var sd = D.addDays(app.today, d), sat = D.atTime(sd, "19:00");
           if (D.parse(sd).getDay() !== 0 || sat <= now + 30000) continue;
-          list.push({ id: RECAP_ID + i, title: "Unplugged", body: "Your weekly recap is ready. Tap to see how your week went.", schedule: { at: new Date(sat), allowWhileIdle: true }, autoCancel: true, extra: { recap: true }, group: "recap" });
+          list.push({ id: RECAP_ID + i, title: "Unplugged", body: T("Your weekly recap is ready. Tap to see how your week went."), schedule: { at: new Date(sat), allowWhileIdle: true }, autoCancel: true, extra: { recap: true }, group: "recap" });
           i++;
         }
       }
@@ -93,7 +93,7 @@
         pend.forEach(function (it) {
           i = items.indexOf(it);
           list.push({ id: BASE_ID + d * MAX_ITEMS + i, title: items.length > 1 ? it.name : "Unplugged",
-            body: items.length > 1 ? "How did today go? Tap a button to check in." : "Time for today's check-in. How did it go?",
+            body: items.length > 1 ? T("How did today go? Tap a button to check in.") : T("Time for today's check-in. How did it go?"),
             schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true, actionTypeId: "checkin", extra: { item: it.id, day: day }, group: "checkin" });
         });
       }
@@ -144,11 +144,11 @@
       var n = LN();
       if (NATIVE && n && ok) {
         registerTypes(n).then(function () {
-          return n.schedule({ notifications: [{ id: 999, title: "Unplugged", body: "This is how your daily reminder will look.", schedule: { at: new Date(Date.now() + 2000) }, actionTypeId: "checkin", extra: { test: true } }] });
+          return n.schedule({ notifications: [{ id: 999, title: "Unplugged", body: T("This is how your daily reminder will look."), schedule: { at: new Date(Date.now() + 2000) }, actionTypeId: "checkin", extra: { test: true } }] });
         }).then(function () { ui.toast("Test coming in 2 seconds."); }, function () { ui.toast("Couldn't send a test."); });
         return;
       }
-      webNotify("Unplugged", "This is how your daily reminder will look.");
+      webNotify("Unplugged", T("This is how your daily reminder will look."));
       ui.toast(ok ? "Test sent." : "Notifications are blocked. Allow them in your browser or phone settings.");
     });
   };

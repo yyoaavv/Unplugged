@@ -84,7 +84,7 @@
   }
   function noteEl(t) { return mk("div", "note", t); }
   function xrow() { return mk("div", "xrow"); }
-  function fmtD(d, opts) { return (typeof d === "string" ? D.parse(d) : d).toLocaleDateString(undefined, opts || { month: "short", day: "numeric", year: "numeric" }); }
+  function fmtD(d, opts) { return (typeof d === "string" ? D.parse(d) : d).toLocaleDateString(UP.i18n.loc(), opts || { month: "short", day: "numeric", year: "numeric" }); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
 
   /* a number that counts up when its screen opens */
@@ -236,7 +236,7 @@
   /* ---------- Money and time ---------- */
   function money(v) {
     var cur = app.data.s.money.cur;
-    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: v >= 100 ? 0 : 2, minimumFractionDigits: 0 }).format(v); }
+    try { return new Intl.NumberFormat(UP.i18n.loc(), { style: "currency", currency: cur, maximumFractionDigits: v >= 100 ? 0 : 2, minimumFractionDigits: 0 }).format(v); }
     catch (e) { return cur + " " + Math.round(v); }
   }
   function duration(min) {

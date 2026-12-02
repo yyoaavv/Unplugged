@@ -13,7 +13,7 @@
   function linkBase() { return UP.native.NATIVE ? "https://yyoaavv.github.io/Unplugged/" : baseUrl(); }
   function buildLink(kind, o) { return P.pack(o).then(function (p) { return linkBase() + "#" + kind + "=" + p; }); }
   function copyText(t) {
-    function fb() { window.prompt("Copy this link:", t); }
+    function fb() { window.prompt(UP.i18n.t("Copy this link:"), t); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { ui.toast("Link copied."); }, fb); else fb();
   }
   function showQR(url, title, sub, warn) {
@@ -41,7 +41,7 @@
   $("shQR").onclick = function () { linkFlow("s", P.shareObj(app.data, app.today), function (url) { showQR(url, "Share your progress", "They scan this to see a read-only snapshot of your progress.", "The snapshot shows which days you logged as clean or slipped and how many urges you rode out. It doesn't include your reasons, triggers or notes."); }); };
   $("shLink").onclick = function () {
     linkFlow("s", P.shareObj(app.data, app.today), function (url) {
-      if (navigator.share) navigator.share({ title: "My Unplugged progress", text: "My progress on Unplugged", url: url }).catch(function () {});
+      if (navigator.share) navigator.share({ title: UP.i18n.t("My Unplugged progress"), text: UP.i18n.t("My progress on Unplugged"), url: url }).catch(function () {});
       else copyText(url);
     });
   };

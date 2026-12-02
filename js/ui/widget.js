@@ -35,7 +35,7 @@
         if (n) {
           app.items().forEach(function (it) { app.sync(it, true); });
           app.save(); app.render();
-          ui.toast(n === 1 ? "Logged from your widget." : "Logged " + n + " days from your widget.", { action: "Undo", fn: function () {
+          ui.toast(n === 1 ? "Logged from your widget." : "Logged " + ui.plural(n, "day") + " from your widget.", { action: "Undo", fn: function () {
             undo.forEach(function (b) { var i = app.data.items.findIndex(function (x) { return x.id === b.id; }); if (i >= 0) app.data.items[i] = b; });
             app.items().forEach(function (it) { app.sync(it, true); });
             app.save(); app.render();

@@ -52,6 +52,7 @@
   }
   try { if (!N.NATIVE && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (p) { if (!p) navigator.storage.persist(); }); } catch (e) {}
 
+  UP.i18n.set(app.data.s.lang);
   app.showView();
   app.tick();
   UP.notify.check();

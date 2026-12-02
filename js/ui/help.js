@@ -157,11 +157,12 @@
   function tSecs() { return app.data.s.timerMin * 60; }
   function fmt(s) { return UP.dates.pad(Math.floor(s / 60)) + ":" + UP.dates.pad(s % 60); }
   /* the ring fills up as the minutes pass, and is full when you're done */
-  function drawRing() { ring.style.strokeDashoffset = $("timer").textContent === "Done" ? 0 : CIRC * Math.max(0, Math.min(1, left / tSecs())); }
-  function stopTimer() { clearInterval(tInt); tInt = null; left = tSecs(); $("timer").textContent = fmt(left); $("rodeHint").hidden = true; drawRing(); refreshTimerUI(); }
+  function isDone() { return $("timer").dataset.done === "1"; }
+  function drawRing() { ring.style.strokeDashoffset = isDone() ? 0 : CIRC * Math.max(0, Math.min(1, left / tSecs())); }
+  function stopTimer() { clearInterval(tInt); tInt = null; left = tSecs(); $("timer").dataset.done = ""; $("timer").textContent = fmt(left); $("rodeHint").hidden = true; drawRing(); refreshTimerUI(); }
   function refreshTimerUI() {
     var m = app.data.s.timerMin;
-    if (!tInt && $("timer").textContent !== "Done") $("timer").textContent = fmt(left);
+    if (!tInt && !isDone()) $("timer").textContent = fmt(left);
     $("tStart").textContent = tInt ? "Keep going" : "Start " + ui.plural(m, "minute");
     $("tStart").disabled = !!tInt;
     document.querySelectorAll("#timerLen .chip").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.m === m); });
@@ -180,14 +181,14 @@
   $("tCustom").onchange = function (e) { setTimerMin(e.target.value); };
   $("tStart").onclick = function () {
     if (tInt) return;
-    if (left <= 0 || $("timer").textContent === "Done") left = tSecs();
-    $("timer").textContent = fmt(left);
+    if (left <= 0 || isDone()) left = tSecs();
+    $("timer").dataset.done = ""; $("timer").textContent = fmt(left);
     $("rodeHint").hidden = true;
     var len = app.data.s.timerMin;
     tInt = setInterval(function () {
       left--; $("timer").textContent = fmt(left); drawRing();
       if (left <= 0) {
-        clearInterval(tInt); tInt = null; $("timer").textContent = "Done"; drawRing(); ui.pop($("timer"), "pop");
+        clearInterval(tInt); tInt = null; $("timer").dataset.done = "1"; $("timer").textContent = "Done"; drawRing(); ui.pop($("timer"), "pop");
         $("rodeHint").hidden = !helpItem;
         try { doneCue(); } catch (e) {}
         left = tSecs();

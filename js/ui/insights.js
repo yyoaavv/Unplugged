@@ -26,9 +26,9 @@
     var out = [];
     if (!w.clean && !w.slip) return ["Log a few days and your recap will show up here."];
     if (w.slip === 0) out.push("No slips this week. That's a real week of choosing yourself.");
-    else if (w.clean > w.prevClean && w.prevClean + w.prevSlip > 0) out.push(w.clean - w.prevClean === 1 ? "That's 1 more clean day than the week before." : "That's " + (w.clean - w.prevClean) + " more clean days than the week before.");
+    else if (w.clean > w.prevClean && w.prevClean + w.prevSlip > 0) out.push("That's " + ui.plural(w.clean - w.prevClean, "more clean day") + " than the week before.");
     else out.push("One slip doesn't erase your progress. Look at the days you stayed clean.");
-    if (w.urges) out.push(w.urges === 1 ? "You rode out 1 urge." : "You rode out " + w.urges + " urges.");
+    if (w.urges) out.push("You rode out " + ui.plural(w.urges, "urge") + ".");
     if (w.moodN >= 2) out.push("Your mood averaged " + w.mood + " out of 5.");
     return out;
   }
@@ -67,7 +67,9 @@
     box.appendChild(tiles(w));
     lines(w).forEach(function (l) { box.appendChild(mk("p", "lbl", l)); });
     if (w.items.length > 1) w.items.forEach(function (r) {
-      box.appendChild(mk("p", "lbl rrow", r.name + ": " + r.clean + (r.clean === 1 ? " clean day, " : " clean days, ") + r.slip + (r.slip === 1 ? " slip" : " slips")));
+      var row = mk("p", "lbl rrow"); row.appendChild(mk("b", null, r.name + " "));
+      row.appendChild(mk("span", null, ui.plural(r.clean, "clean day") + " · " + ui.plural(r.slip, "slip")));
+      box.appendChild(row);
     });
   }
 
@@ -77,7 +79,7 @@
     document.querySelectorAll("#riskSeg button").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.on === "1") === s.risk); });
     document.querySelectorAll("#recapSeg button").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.on === "1") === s.recapOn); });
     var ready = app.items().filter(function (it) { return S.riskWindow(it); }).length;
-    $("riskNote").textContent = ready ? "Ready for " + ready + (ready === 1 ? " addiction." : " addictions.") : "Not enough data yet. Log a few urges with the help button and it will start to learn.";
+    $("riskNote").textContent = ready ? "Ready for " + ui.plural(ready, "addiction") + "." : "Not enough data yet. Log a few urges with the help button and it will start to learn.";
   }
   document.querySelectorAll("#riskSeg button").forEach(function (b) {
     b.onclick = function () {

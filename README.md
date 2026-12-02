@@ -44,6 +44,12 @@ The app has four tabs (a bottom bar on phones, with the help button in the middl
 - **Move to a new phone:** show a QR code (or copy a link) that carries your whole backup, including every addiction. Scan it on the new phone, open the link and tap Import.
 - **Share your progress:** make a read-only snapshot link or QR code for someone you trust, such as an accountability partner. It shows streaks and which days were clean or slipped for each addiction, along with the addiction names. It never shows your reasons, triggers or notes.
 - **Backup:** export and import your data as a JSON file. On Android, export opens the share sheet so you can save it to Drive, Files or email. Settings shows when you last backed up, and the Progress tab reminds you if it's been a while. Backups from older versions still import.
+- **Ten languages:** English, Hebrew, Spanish, Chinese (Simplified), Hindi, Arabic, French, Portuguese, Russian and Bengali. Pick one in Settings, or leave it on Automatic to follow your device. Hebrew and Arabic flip the whole layout right to left. The app is written in English and translated in place, so a string without a translation just stays English. Translations live in `js/lang/`, one file per language, and a test checks that every file covers every string.
+- **If-then plans:** for each trigger (Stress, Boredom and so on) write what you'll do when it hits. Your plans appear in the help panel the moment you need them.
+- **Smart nudges (optional):** once you've logged about five urges or slips with a time, the app finds the hour you're most at risk (and the weekday, if one stands out) and shows a gentle heads-up 30 minutes before, with your reasons and plans one tap away. The Android app sends it as a notification. Everything is worked out on your device.
+- **Weekly recap:** the last 7 days against the 7 before: clean days, slips, urges you rode out and your mood, as a card on the Progress tab, in Stats, and as a Sunday evening notification on Android.
+- **Automatic backup (Android):** once a week the app saves a JSON copy of your data to `Documents/Unplugged` and keeps the latest eight. No server and no account.
+- **Home screen widget (Android):** a widget with **Clean** and **Slipped** buttons for the selected addiction, so you can check in without opening the app. Taps are applied the next time the app opens, with an Undo.
 - **Archive:** hide an addiction you've finished with, keeping all its data, and bring it back from Settings any time.
 - **Animations:** numbers count up, cards fade in, buttons respond to taps, and milestones celebrate. Everything respects your device's reduce-motion setting.
 - **Installable PWA and Android app:** add it to your home screen for a full-screen app that works offline, or build an APK (see below).
@@ -80,12 +86,13 @@ then visit `http://localhost:8000`.
 | --- | --- |
 | `index.html` | The page layout |
 | `app.css` | All the styles and animations |
-| `js/core/` | The logic, with no page code, so it can be tested: `dates.js` (calendar days), `model.js` (addictions and every change to them), `stats.js` (streaks, awards and insights), `store.js` (saving and migrating data), `pack.js` (transfer and share links), `qr.js` (QR codes), `content.js` (reasons, tips, themes) |
-| `js/ui/` | One file per part of the app: `lists.js` (navigation, Progress, Today, Stats tab, add/edit form), `tracker.js` (an addiction's Overview and the slip sheet), `statsview.js`, `mood.js` (mood, notes and journal), `pledge.js`, `help.js`, `share.js`, `settings.js`, `notify.js`, `lock.js`, `theme.js`, `native.js` (Android features), `base.js` (shared helpers) |
+| `js/core/` | The logic, with no page code, so it can be tested: `dates.js` (calendar days), `i18n.js` (languages and translation matching), `model.js` (addictions and every change to them), `stats.js` (streaks, awards and insights), `store.js` (saving and migrating data), `pack.js` (transfer and share links), `qr.js` (QR codes), `content.js` (reasons, tips, themes) |
+| `js/ui/` | One file per part of the app: `lists.js` (navigation, Progress, Today, Stats tab, add/edit form), `tracker.js` (an addiction's Overview and the slip sheet), `statsview.js`, `mood.js` (mood, notes and journal), `pledge.js`, `help.js`, `share.js`, `settings.js`, `notify.js`, `lock.js`, `plans.js` (if-then plans), `insights.js` (risk nudges and the weekly recap), `backup.js` (automatic backup), `widget.js` (home screen widget data), `theme.js`, `native.js` (Android features), `base.js` (shared helpers) |
+| `js/lang/` | `keys.js` (every translatable string, with an id) and one dictionary per language: `he`, `es`, `zh`, `hi`, `ar`, `fr`, `pt`, `ru`, `bn` |
 | `js/main.js` | Starts the app |
 | `js/prelock.js` | Covers the app before it paints when an app lock is set |
-| `tests/` | Tests for the streak, timer, range and migration logic |
-| `scripts/patch-android.js` | Adds permissions, the help shortcut and app links to the generated Android project |
+| `tests/` | Tests for the streak, timer, range, risk-window, recap and migration logic, and a check that every language file is complete |
+| `scripts/patch-android.js` | Adds permissions, the help shortcut, app links and the home screen widget to the generated Android project |
 | `manifest.json` | PWA name, colors, icons and the help shortcut |
 | `sw.js` | Service worker for offline use |
 | `assets/fonts/` | The bundled font and its license |
@@ -130,13 +137,13 @@ Set it up once:
    - `KEY_PASSWORD`: the key password (the same as the keystore password unless you chose a different one)
 3. Push or run the workflow again.
 
-Never commit the keystore. `.gitignore` blocks `*.keystore` and `*.jks` files. Without the secrets the workflow still builds a debug APK as a run artifact, but it isn't published and can't update an existing install.
+Never commit the keystore. `.gitignore` blocks `*.keystore` and `*.jks` files. Without the secrets the workflow still builds and publishes an APK, but it is a debug build that can't update an existing install.
 
 The app ID is `io.github.yyoaavv.unplugged`. It's a different app from earlier builds (`com.unplugged.app`), so move your data with **Settings > Move to a new phone** or **Export backup** before you switch.
 
 ## Tests
 
-The date, streak, timer, range and migration logic has tests. They need only Node (18 or newer), with nothing to install:
+The date, streak, timer, range, risk, recap and migration logic has tests, and so does the translation set (every language must have every string, with matching placeholders and the plural forms its language needs). They need only Node (18 or newer), with nothing to install:
 
 ```
 npm test
@@ -146,7 +153,7 @@ They run once in each of several time zones (Jerusalem, New York, Auckland and U
 
 ## Updating
 
-Just push. The service worker fetches the newest files whenever you're online and only falls back to the cached copy when you're offline, so installed copies update on their own. Bump the `CACHE` version at the top of `sw.js` only if you remove files and want old copies cleaned out. If you add a file, add it to the `CORE` list in `sw.js` so it works offline. A push also builds a fresh APK.
+Just push. The service worker fetches the newest files whenever you're online and only falls back to the cached copy when you're offline, so installed copies update on their own. Bump the `CACHE` version at the top of `sw.js` only if you remove files and want old copies cleaned out. If you add a file, add it to the `CORE` list in `sw.js` so it works offline. To add or fix a translation, edit the language file in `js/lang/` and run `npm test`. A push also builds a fresh APK.
 
 ## Disclaimer
 
