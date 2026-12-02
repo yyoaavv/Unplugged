@@ -115,6 +115,16 @@
     });
   }
 
+  /* ---------- Language ---------- */
+  (function () {
+    var sel = $("langSel");
+    function option(v, text) { var o = mk("option", null, text); o.value = v; sel.appendChild(o); }
+    option("auto", "Automatic");
+    UP.i18n.LANGS.forEach(function (l) { option(l[0], l[1]); });
+    sel.onchange = function () { app.data.s.lang = sel.value; app.save(); UP.i18n.set(sel.value); };
+    app.renderers.push(function () { if (document.activeElement !== sel && sel.value !== app.data.s.lang) sel.value = app.data.s.lang; });
+  })();
+
   /* ---------- Install ---------- */
   var deferred = null;
   $("installBox").hidden = standalone || UP.native.NATIVE;

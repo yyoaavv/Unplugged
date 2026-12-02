@@ -38,7 +38,7 @@
     for (i = 5; i >= 0; i--) {
       var dd = new Date(now.getFullYear(), now.getMonth() - i, 1), ym = dd.getFullYear() + "-" + D.pad(dd.getMonth() + 1), m = A.months[ym] || { clean: 0, slip: 0 }, tot = m.clean + m.slip;
       var r = mk("div", "mrow"); r.innerHTML = '<span class="ml"></span><div class="bar"><i></i></div><span class="mt"></span>';
-      r.querySelector(".ml").textContent = dd.toLocaleDateString(undefined, { month: "short" });
+      r.querySelector(".ml").textContent = dd.toLocaleDateString(UP.i18n.loc(), { month: "short" });
       r.querySelector("i").style.width = (tot ? m.clean / tot * 100 : 0) + "%";
       r.querySelector(".mt").textContent = tot ? m.clean + " clean, " + m.slip + " slipped" : "no data";
       mo.appendChild(r);
@@ -143,7 +143,7 @@
       var first = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + w * 7), sp = mk("span");
       /* label each month once, and skip a label that would crowd the one before it */
       var soon = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 14).getMonth() !== first.getMonth();
-      if (first.getMonth() !== lastM) { if (w - lastW >= 3 && !(w === 0 && soon)) { sp.textContent = first.toLocaleDateString(undefined, { month: "short" }); lastW = w; } lastM = first.getMonth(); }
+      if (first.getMonth() !== lastM) { if (w - lastW >= 3 && !(w === 0 && soon)) { sp.textContent = first.toLocaleDateString(UP.i18n.loc(), { month: "short" }); lastW = w; } lastM = first.getMonth(); }
       if (oldBefore && w < oldBefore) sp.className = "old";
       hm.appendChild(sp);
       for (dow = 0; dow < 7; dow++) {

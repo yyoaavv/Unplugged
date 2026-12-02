@@ -10,8 +10,8 @@
 
   var FOCUS_IDS = C.FOCUS.map(function (f) { return f.id; });
   var EV_ACH = ["reasons", "helped", "rode", "themed", "urge1", "urge10", "urge50"];
-  var SETTING_KEYS = ["mode", "accent", "custom", "breathMode", "timerMin", "breathVib", "breathSnd", "celebrate", "remind", "remLast", "themed", "money", "lastBackup", "backupNag", "iosNag"];
-  var ITEM_KEYS = ["log", "reasons", "picked", "focus", "slips", "urges", "urgeLog", "recovery", "ach", "helped", "rode"];
+  var SETTING_KEYS = ["mode", "accent", "custom", "breathMode", "timerMin", "breathVib", "breathSnd", "celebrate", "remind", "remLast", "themed", "money", "lastBackup", "backupNag", "iosNag", "lang", "risk", "autoBackup", "lastAuto", "recapSeen", "recapOn"];
+  var ITEM_KEYS = ["log", "reasons", "picked", "focus", "slips", "urges", "urgeLog", "recovery", "ach", "helped", "rode", "plans"];
 
   function obj(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; }
   function int(x, lo, hi, dflt) { var n = Math.floor(+x); return n >= lo && n <= hi ? n : dflt; }
@@ -57,7 +57,12 @@
     o.themed = !!s.themed;
     var m = obj(s.money);
     o.money = { on: !!m.on, cur: C.CURRENCIES.indexOf(m.cur) >= 0 ? m.cur : guessCurrency() };
-    ["lastBackup", "backupNag", "iosNag"].forEach(function (k) { o[k] = +s[k] > 0 ? +s[k] : 0; });
+    ["lastBackup", "backupNag", "iosNag", "lastAuto"].forEach(function (k) { o[k] = +s[k] > 0 ? +s[k] : 0; });
+    o.lang = typeof s.lang === "string" && /^(auto|[a-z]{2})$/.test(s.lang) ? s.lang : "auto";
+    o.risk = !!s.risk;
+    o.autoBackup = s.autoBackup !== false;
+    o.recapOn = s.recapOn !== false;
+    o.recapSeen = D.isKey(s.recapSeen) ? s.recapSeen : "";
     return o;
   }
 
@@ -96,7 +101,7 @@
     start = +start > 0 ? +start : now;
     return { id: newId(now), name: name || "", focus: FOCUS_IDS.indexOf(focus) >= 0 ? focus : "general", start: start, since: start,
       archived: false, log: {}, slipAt: {}, filledTo: D.addDays(D.keyOf(start), -1), reasons: "", picked: [], slips: {}, urges: {}, urgeLog: [],
-      recovery: {}, ach: {}, helped: 0, rode: 0, cost: { d: 0, m: 0 } };
+      recovery: {}, ach: {}, helped: 0, rode: 0, cost: { d: 0, m: 0 }, plans: {} };
   }
 
   /* Data from the very first single-habit version becomes one item. */
@@ -187,6 +192,10 @@
     it.helped = int(c.helped, 0, 1e6, 0); it.rode = int(c.rode, 0, 1e6, 0);
     var cost = obj(c.cost);
     it.cost = { d: Math.min(1e6, Math.max(0, Math.round((+cost.d || 0) * 100) / 100)), m: int(cost.m, 0, 1440, 0) };
+    Object.keys(obj(c.plans)).forEach(function (k) {
+      var t = typeof c.plans[k] === "string" ? c.plans[k].trim().slice(0, 160) : "";
+      if (C.TRIG.some(function (x) { return x[0] === k; }) && t) it.plans[k] = t;
+    });
     prune(it);
     if (D.isKey(c.filledTo)) it.filledTo = c.filledTo;
     else {
@@ -296,13 +305,21 @@
     if (d || p) it.recovery[k] = { d: d, p: p }; else delete it.recovery[k];
   }
 
+  /* "If I feel <trigger>, then I will <plan>" */
+  function setPlan(it, trig, text) {
+    if (!C.TRIG.some(function (x) { return x[0] === trig; })) return false;
+    text = String(text || "").trim().slice(0, 160);
+    if (text) it.plans[trig] = text; else delete it.plans[trig];
+    return true;
+  }
+
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
   var api = { FOCUS_IDS: FOCUS_IDS, EV_ACH: EV_ACH, SETTING_KEYS: SETTING_KEYS, ITEM_KEYS: ITEM_KEYS, guessCurrency: guessCurrency,
     normalizeSettings: normalizeSettings, normalizeNotes: normalizeNotes, normalizePledges: normalizePledges, setNote: setNote, pledgeRun: pledgeRun,
     freshItem: freshItem, legacyItem: legacyItem, normalizeItem: normalizeItem, lastSlip: lastSlip, prune: prune, recomputeSince: recomputeSince,
     catchUp: catchUp, setLog: setLog, setSlipTime: setSlipTime, checkRange: checkRange, applyRange: applyRange, setStart: setStart,
-    urgesOn: urgesOn, totalUrges: totalUrges, addUrge: addUrge, undoUrge: undoUrge, toggleSlipTag: toggleSlipTag, setRecovery: setRecovery, clone: clone, newId: newId };
+    urgesOn: urgesOn, totalUrges: totalUrges, addUrge: addUrge, undoUrge: undoUrge, toggleSlipTag: toggleSlipTag, setRecovery: setRecovery, setPlan: setPlan, clone: clone, newId: newId };
   if (NODE) module.exports = api;
   else { root.UP = root.UP || {}; root.UP.model = api; }
 })(this);

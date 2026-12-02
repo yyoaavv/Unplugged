@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var UP = window.UP, D = UP.dates, M = UP.model, app = UP.app, ui = UP.ui, $ = ui.$, N = UP.native;
-  var NATIVE = N.NATIVE, DAYS_AHEAD = 14, MAX_ITEMS = 20, BASE_ID = 1000;
+  var T = function (x) { return UP.i18n.t(x); }, NATIVE = N.NATIVE, DAYS_AHEAD = 14, MAX_ITEMS = 20, BASE_ID = 1000, RECAP_ID = 4000, RISK_ID = 5000, S = UP.stats;
   function LN() { return N.plugin("LocalNotifications"); }
 
   function remTime() { return app.data.s.remind.t; }
@@ -16,8 +16,8 @@
   }
   function unlogged() { return app.items().filter(function (it) { return !it.log[app.today]; }); }
   function bodyFor(list) {
-    if (list.length <= 1) return "Time for today's check-in. How did it go?";
-    return "Not logged yet: " + list.map(function (it) { return it.name; }).join(", ") + ".";
+    if (list.length <= 1) return T("Time for today's check-in. How did it go?");
+    return T("Not logged yet: " + list.map(function (it) { return it.name; }).join(", ") + ".");
   }
 
   /* ---------- Browser ---------- */
@@ -54,17 +54,38 @@
   function registerTypes(n) {
     if (typesReady) return Promise.resolve();
     typesReady = true;
-    return Promise.resolve(n.registerActionTypes({ types: [{ id: "checkin", actions: [{ id: "clean", title: "I stayed clean" }, { id: "slip", title: "I slipped" }] }] })).catch(function () {});
+    return Promise.resolve(n.registerActionTypes({ types: [{ id: "checkin", actions: [{ id: "clean", title: T("I stayed clean") }, { id: "slip", title: T("I slipped") }] }] })).catch(function () {});
   }
   function schedule() {
     var n = LN(); if (!NATIVE || !n) return Promise.resolve(false);
     return registerTypes(n).then(function () { return n.getPending(); }).then(function (p) {
-      var ids = ((p && p.notifications) || []).map(function (x) { return { id: x.id }; }).filter(function (x) { return x.id === 1 || x.id === 999 || (x.id >= BASE_ID && x.id < BASE_ID + 2000); });
+      var ids = ((p && p.notifications) || []).map(function (x) { return { id: x.id }; }).filter(function (x) { return x.id === 1 || x.id === 999 || (x.id >= BASE_ID && x.id < RISK_ID + 1000); });
       if (!ids.some(function (x) { return x.id === 1; })) ids.push({ id: 1 }); /* the old repeating reminder */
       return n.cancel({ notifications: ids }).catch(function () {});
     }).then(function () {
-      if (!app.data.s.remind.on) return false;
       var items = app.items().slice(0, MAX_ITEMS), now = Date.now(), list = [], d, i;
+      /* a gentle heads-up before the hour your urges usually hit */
+      if (app.data.s.risk) {
+        items.forEach(function (it, idx) {
+          var w = S.riskWindow(it); if (!w) return;
+          for (d = 0; d < DAYS_AHEAD; d++) {
+            var day = D.addDays(app.today, d), at = D.atTime(day, D.pad(w.hour) + ":00") - 30 * 60000;
+            if (at <= now + 30000 || (w.dow !== null && D.parse(day).getDay() !== w.dow)) continue;
+            list.push({ id: RISK_ID + d * MAX_ITEMS + idx, title: items.length > 1 ? it.name : "Unplugged", body: T("Urges often hit around this time. Your reasons and plans are one tap away."),
+              schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true, extra: { help: true, item: it.id }, group: "nudge" });
+          }
+        });
+      }
+      /* the weekly recap, Sunday evening, while reminders are on */
+      if (app.data.s.remind.on && app.data.s.recapOn && items.length) {
+        for (d = 0, i = 0; d < DAYS_AHEAD && i < 2; d++) {
+          var sd = D.addDays(app.today, d), sat = D.atTime(sd, "19:00");
+          if (D.parse(sd).getDay() !== 0 || sat <= now + 30000) continue;
+          list.push({ id: RECAP_ID + i, title: "Unplugged", body: T("Your weekly recap is ready. Tap to see how your week went."), schedule: { at: new Date(sat), allowWhileIdle: true }, autoCancel: true, extra: { recap: true }, group: "recap" });
+          i++;
+        }
+      }
+      if (!app.data.s.remind.on) return list.length ? n.schedule({ notifications: list }).then(function () { return true; }) : false;
       for (d = 0; d < DAYS_AHEAD; d++) {
         var day = D.addDays(app.today, d), at = D.atTime(day, remTime());
         if (at <= now + 30000) continue;
@@ -72,7 +93,7 @@
         pend.forEach(function (it) {
           i = items.indexOf(it);
           list.push({ id: BASE_ID + d * MAX_ITEMS + i, title: items.length > 1 ? it.name : "Unplugged",
-            body: items.length > 1 ? "How did today go? Tap a button to check in." : "Time for today's check-in. How did it go?",
+            body: items.length > 1 ? T("How did today go? Tap a button to check in.") : T("Time for today's check-in. How did it go?"),
             schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true, actionTypeId: "checkin", extra: { item: it.id, day: day }, group: "checkin" });
         });
       }
@@ -86,6 +107,8 @@
     var nt = e && e.notification, x = (nt && nt.extra) || {};
     app.rollDay && app.rollDay();
     if (x.test) { ui.toast("That was a test. Nothing was logged."); return; }
+    if (x.recap) { app.detail = false; app.goTab("stats"); return; }
+    if (x.help) { app.detail = false; setTimeout(function () { UP.help.open(); }, 80); return; }
     var it = app.byId(x.item);
     if (!it || it.archived || e.actionId === "tap" || (e.actionId !== "clean" && e.actionId !== "slip")) { app.detail = false; app.goTab("today"); return; }
     var day = D.isKey(x.day) && x.day <= app.today ? x.day : app.today;
@@ -121,15 +144,15 @@
       var n = LN();
       if (NATIVE && n && ok) {
         registerTypes(n).then(function () {
-          return n.schedule({ notifications: [{ id: 999, title: "Unplugged", body: "This is how your daily reminder will look.", schedule: { at: new Date(Date.now() + 2000) }, actionTypeId: "checkin", extra: { test: true } }] });
+          return n.schedule({ notifications: [{ id: 999, title: "Unplugged", body: T("This is how your daily reminder will look."), schedule: { at: new Date(Date.now() + 2000) }, actionTypeId: "checkin", extra: { test: true } }] });
         }).then(function () { ui.toast("Test coming in 2 seconds."); }, function () { ui.toast("Couldn't send a test."); });
         return;
       }
-      webNotify("Unplugged", "This is how your daily reminder will look.");
+      webNotify("Unplugged", T("This is how your daily reminder will look."));
       ui.toast(ok ? "Test sent." : "Notifications are blocked. Allow them in your browser or phone settings.");
     });
   };
 
   app.renderers.push(renderUI);
-  UP.notify = { due: due, check: check, schedule: schedule, listen: listen };
+  UP.notify = { due: due, check: check, schedule: schedule, listen: listen, ask: askPerm };
 })();

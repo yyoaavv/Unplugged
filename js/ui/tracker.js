@@ -15,15 +15,15 @@
     var k = selDay(), st = it.log[k], s = S.streak(it.log, app.today), multi = app.items().length > 1;
     $("dName").textContent = it.name;
     $("tcBig").dataset.id = it.id; $("tcSmall").dataset.id = it.id;
-    $("tcSince").textContent = "Since " + new Date(it.since).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    $("tcSince").textContent = "Since " + new Date(it.since).toLocaleString(UP.i18n.loc(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
     var sv = ui.savedText(it, s.total); $("tcSaved").hidden = !sv; $("tcSaved").textContent = sv;
     ui.setNum($("cur"), s.cur); ui.setNum($("best"), s.best); ui.setNum($("total"), s.total);
     renderNext(s.cur);
     $("logTitle").textContent = k === app.today ? "Today" : "Editing a past day";
     $("btnToday").disabled = k === app.today; $("btnClear").disabled = !st; $("btnDetails").disabled = st !== "slip";
     $("btnClean").classList.toggle("on", st === "clean"); $("btnSlip").classList.toggle("on", st === "slip");
-    var slipT = st === "slip" && it.slipAt[k] ? " at " + new Date(D.atTime(k, it.slipAt[k])).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "";
-    $("todayLabel").textContent = D.parse(k).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) +
+    var slipT = st === "slip" && it.slipAt[k] ? " at " + new Date(D.atTime(k, it.slipAt[k])).toLocaleTimeString(UP.i18n.loc(), { hour: "numeric", minute: "2-digit" }) : "";
+    $("todayLabel").textContent = D.parse(k).toLocaleDateString(UP.i18n.loc(), { weekday: "long", month: "long", day: "numeric", year: "numeric" }) +
       (st ? " - logged as " + (st === "clean" ? "clean" : "slipped" + slipT) : " - not logged yet");
     var n = M.urgesOn(it, app.today);
     $("urgeMsg").textContent = n ? ui.plural(n, "urge") + " ridden out today." : "None logged today yet.";
@@ -52,9 +52,9 @@
       u += it.urges[k] || 0;
       var b = mk("button", "w7" + (v ? (v === "clean" ? " ok" : " sl") : "") + (k === app.today ? " now" : "") + (k === app.selDay ? " sel" : "") + (k === popKey ? " pop" : ""));
       b.type = "button"; b.innerHTML = "<span></span><b></b>";
-      b.firstChild.textContent = D.parse(k).toLocaleDateString(undefined, { weekday: "short" });
+      b.firstChild.textContent = D.parse(k).toLocaleDateString(UP.i18n.loc(), { weekday: "short" });
       b.lastChild.textContent = D.parse(k).getDate();
-      b.setAttribute("aria-label", D.parse(k).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + (v ? ", " + (v === "clean" ? "clean" : "slipped") : ", not logged"));
+      b.setAttribute("aria-label", D.parse(k).toLocaleDateString(UP.i18n.loc(), { weekday: "long", month: "long", day: "numeric" }) + (v ? ", " + (v === "clean" ? "clean" : "slipped") : ", not logged"));
       b.onclick = function () { app.selDay = k; render(); };
       row.appendChild(b);
     });
@@ -64,7 +64,7 @@
   }
   function renderCal(it) {
     var vm = viewMonth(), cal = $("cal");
-    $("monthLabel").textContent = vm.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    $("monthLabel").textContent = vm.toLocaleDateString(UP.i18n.loc(), { month: "long", year: "numeric" });
     cal.innerHTML = "";
     var first = vm.getDay(), days = new Date(vm.getFullYear(), vm.getMonth() + 1, 0).getDate(), i;
     for (i = 0; i < first; i++) cal.appendChild(mk("div"));
@@ -72,7 +72,7 @@
       var k = vm.getFullYear() + "-" + D.pad(vm.getMonth() + 1) + "-" + D.pad(i), v = it.log[k];
       var c = mk("button", "d" + (v ? " " + v : "") + (k === app.today ? " now" : "") + (k === app.selDay ? " sel" : "") + (k === popKey ? " pop" : ""), String(i));
       c.type = "button"; c.disabled = k > app.today;
-      c.setAttribute("aria-label", D.parse(k).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) + (v ? ", " + (v === "clean" ? "clean" : "slipped") : ""));
+      c.setAttribute("aria-label", D.parse(k).toLocaleDateString(UP.i18n.loc(), { month: "long", day: "numeric", year: "numeric" }) + (v ? ", " + (v === "clean" ? "clean" : "slipped") : ""));
       (function (kk) { c.onclick = function () { app.selDay = kk; render(); }; })(k);
       cal.appendChild(c);
     }
@@ -100,7 +100,7 @@
     var fo = C.focusObj(it.focus), n = $("focusNote"); n.textContent = fo.note || ""; n.hidden = !fo.note;
   }
   function mkReason(title, text, cls) {
-    var d = mk("div", "rsn" + (cls ? " " + cls : "")); d.appendChild(mk("b", null, title)); d.appendChild(mk("span", null, text)); return d;
+    var d = mk("div", "rsn" + (cls ? " " + cls : "")); d.appendChild(mk("b", null, title)); var sp = mk("span", null, text); if (cls === "own") sp.setAttribute("data-notr", ""); d.appendChild(sp); return d;
   }
   app.mkReason = mkReason;
   function buildFocus(it) {
@@ -267,7 +267,7 @@
   });
 
   var dows = $("dows");
-  ["S", "M", "T", "W", "T", "F", "S"].forEach(function (l) { dows.appendChild(mk("div", "dow", l)); });
+  [0, 1, 2, 3, 4, 5, 6].forEach(function (i) { dows.appendChild(mk("div", "dow", new Date(2023, 0, 1 + i).toLocaleDateString(UP.i18n.loc(), { weekday: "narrow" }))); });
   document.querySelectorAll("[data-legend]").forEach(function (el) { el.innerHTML = ui.legend(el.dataset.legend); });
 
   app.renderers.push(render);

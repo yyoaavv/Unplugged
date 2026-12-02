@@ -5,9 +5,10 @@
 var CACHE = "unplugged-v30";
 var CORE = ["./", "index.html", "app.css", "manifest.json",
   "js/prelock.js", "js/main.js",
-  "js/core/dates.js", "js/core/content.js", "js/core/model.js", "js/core/stats.js", "js/core/pack.js", "js/core/qr.js", "js/core/store.js",
+  "js/core/dates.js", "js/core/i18n.js", "js/lang/keys.js", "js/lang/he.js", "js/lang/es.js", "js/lang/zh.js", "js/lang/hi.js", "js/lang/ar.js", "js/lang/fr.js", "js/lang/pt.js", "js/lang/ru.js", "js/lang/bn.js",
+  "js/core/content.js", "js/core/model.js", "js/core/stats.js", "js/core/pack.js", "js/core/qr.js", "js/core/store.js",
   "js/ui/base.js", "js/ui/theme.js", "js/ui/native.js", "js/ui/lists.js", "js/ui/tracker.js", "js/ui/statsview.js", "js/ui/mood.js",
-  "js/ui/pledge.js", "js/ui/help.js", "js/ui/share.js", "js/ui/settings.js", "js/ui/notify.js", "js/ui/lock.js",
+  "js/ui/plans.js", "js/ui/insights.js", "js/ui/pledge.js", "js/ui/help.js", "js/ui/share.js", "js/ui/settings.js", "js/ui/notify.js", "js/ui/lock.js", "js/ui/backup.js", "js/ui/widget.js",
   "assets/fonts/bricolage-grotesque-latin-wght-normal.woff2", "assets/fonts/bricolage-grotesque-latin-ext-wght-normal.woff2",
   "assets/images/favicon.svg", "assets/images/icon.svg", "assets/images/icon-maskable.svg", "assets/images/apple-touch-icon.png",
   "assets/images/icon-192.png", "assets/images/icon-512.png", "assets/images/icon-maskable-512.png"];

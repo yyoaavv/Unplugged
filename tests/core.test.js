@@ -222,3 +222,51 @@ test("notes and pledges", () => {
   assert.equal(M.pledgeRun(p, at("2026-06-10")), 3);
   assert.equal(M.pledgeRun(p, at("2026-06-12")), 0);
 });
+
+test("if-then plans: only known triggers are kept, trimmed and saved in backups", () => {
+  const it = M.freshItem("Test", "general", at("2026-05-01"), at("2026-05-02"));
+  assert.equal(M.setPlan(it, "stress", "  go for a walk  "), true);
+  assert.equal(M.setPlan(it, "nonsense", "x"), false);
+  assert.equal(it.plans.stress, "go for a walk");
+  const back = ST.fromStored(ST.exportObj({ s: M.normalizeSettings({}), lock: null, items: [it], sel: it.id, notes: {}, pledges: {} }), at("2026-05-02"));
+  assert.equal(back.items[0].plans.stress, "go for a walk");
+  M.setPlan(it, "stress", "");
+  assert.deepEqual(it.plans, {});
+});
+
+test("new settings are normalised and old data still loads", () => {
+  const s = M.normalizeSettings({ lang: "he", risk: 1, autoBackup: false, recapSeen: "2026-05-03" });
+  assert.equal(s.lang, "he"); assert.equal(s.risk, true); assert.equal(s.autoBackup, false); assert.equal(s.recapSeen, "2026-05-03");
+  const d = M.normalizeSettings({ lang: "../etc", recapSeen: "x" });
+  assert.equal(d.lang, "auto"); assert.equal(d.risk, false); assert.equal(d.autoBackup, true); assert.equal(d.recapSeen, "");
+});
+
+test("risk window needs enough events, finds the peak hour and only names a weekday that stands out", () => {
+  const it = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
+  assert.equal(S.riskWindow(it), null);
+  /* six urges at 21:xx on Fridays */
+  ["2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08"].forEach((k, i) => M.addUrge(it, new Date(2026, +k.slice(5, 7) - 1, +k.slice(8), 21, 5 + i).getTime()));
+  const w = S.riskWindow(it);
+  assert.equal(w.hour, 21); assert.equal(w.dow, 5); assert.equal(w.n, 6);
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 45)), true);   /* a Friday, 15 min inside the lead-in */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 10)), false);  /* too early */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 22, 10)), false);  /* after the window */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 14, 21, 30)), false);  /* a Thursday */
+  /* spread over different days and times: no pattern */
+  const it2 = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
+  [1, 4, 8, 12, 16, 20].forEach((h, i) => M.addUrge(it2, new Date(2026, 3, 2 + i, h, 0).getTime()));
+  assert.equal(S.riskWindow(it2), null);
+});
+
+test("weekly recap counts the last 7 days against the 7 before", () => {
+  const now = at("2026-05-20");
+  const it = M.freshItem("Test", "general", at("2026-05-01"), now);
+  for (let i = 0; i < 14; i++) it.log[D.addDays("2026-05-07", i)] = i === 9 ? "slip" : "clean";
+  it.urges["2026-05-19"] = 2; it.urges["2026-05-10"] = 5;
+  const notes = { "2026-05-19": { m: 4, t: "" }, "2026-05-18": { m: 2, t: "" } };
+  const w = S.weekly({ items: [it], notes }, "2026-05-20");
+  assert.equal(w.clean, 6); assert.equal(w.slip, 1); assert.equal(w.urges, 2);
+  assert.equal(w.prevClean, 7); assert.equal(w.prevSlip, 0);
+  assert.equal(w.mood, 3); assert.equal(w.moodN, 2);
+  assert.equal(w.days.length, 7); assert.equal(w.days[6], "2026-05-20");
+});

@@ -30,7 +30,7 @@
     app.render();
     return true;
   };
-  function wake() { app.rollDay(); UP.notify.check(); if (N.NATIVE) UP.notify.schedule(); }
+  function wake() { app.rollDay(); UP.notify.check(); UP.widget.consume().then(function () { UP.widget.push(); }); UP.backup.run(false); if (N.NATIVE) UP.notify.schedule(); }
   setInterval(function () { app.rollDay(); app.tick(); }, 1000);
   setInterval(UP.notify.check, 30000);
   document.addEventListener("visibilitychange", function () {
@@ -43,6 +43,8 @@
   N.onOpenUrl(function (url) { if (/help/.test(url)) setTimeout(UP.help.open, 80); });
   UP.notify.listen();
   if (N.NATIVE) UP.notify.schedule();
+  UP.widget.consume().then(function () { UP.widget.push(); });
+  setTimeout(function () { UP.backup.run(false); }, 4000);
 
   /* offline support, and ask the browser not to clear our storage */
   if ("serviceWorker" in navigator && !N.NATIVE && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
@@ -50,6 +52,7 @@
   }
   try { if (!N.NATIVE && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (p) { if (!p) navigator.storage.persist(); }); } catch (e) {}
 
+  UP.i18n.set(app.data.s.lang);
   app.showView();
   app.tick();
   UP.notify.check();

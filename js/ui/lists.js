@@ -48,9 +48,10 @@
   /* ---------- Live timers ---------- */
   function bigText(e) {
     var p = [];
-    if (e.y) p.push(ui.plural(e.y, "year"));
-    if (e.m) p.push(ui.plural(e.m, "month"));
-    p.push(ui.plural(e.d, "day"));
+    var T = UP.i18n.t;
+    if (e.y) p.push(T(ui.plural(e.y, "year")));
+    if (e.m) p.push(T(ui.plural(e.m, "month")));
+    p.push(T(ui.plural(e.d, "day")));
     return p.join(" ");
   }
   app.tick = function () {
@@ -164,7 +165,7 @@
     var box = $("todayList"), items = app.items();
     box.innerHTML = "";
     var done = items.filter(function (it) { return it.log[app.today]; }).length;
-    $("todayDate").textContent = D.parse(app.today).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    $("todayDate").textContent = D.parse(app.today).toLocaleDateString(UP.i18n.loc(), { weekday: "long", month: "long", day: "numeric" });
     $("todaySub").textContent = items.length ? done + " of " + items.length + " checked in today." + (done === items.length ? " Nice work." : "") : "Add an addiction to start checking in.";
     items.forEach(function (it, i) {
       var s0 = mk("section", "trw"), h = mk("div", "trh"), v = it.log[app.today];

@@ -106,14 +106,14 @@
         var h = mk("div", "jhead"); h.appendChild(mk("b", null, ui.fmtD(k, { weekday: "long", month: "long", day: "numeric", year: "numeric" })));
         if (n && n.m) { var mf = mk("span", "jmood m" + n.m); mf.innerHTML = face(n.m) + "<span></span>"; mf.lastChild.textContent = moodLabel(n.m); h.appendChild(mf); }
         e.appendChild(h);
-        if (n && n.t.trim()) e.appendChild(mk("p", "jnote", n.t));
+        if (n && n.t.trim()) { var jn = mk("p", "jnote", n.t); jn.setAttribute("data-notr", ""); e.appendChild(jn); }
         items.forEach(function (it) {
           if (filter !== "all" && filter !== "notes" && it.id !== filter) return;
           var v = it.log[k], r = it.recovery[k];
           if (v !== "slip" && !r) return;
           var line = mk("div", "jline"), parts = [];
           if (v === "slip") {
-            parts.push("slipped" + (it.slipAt[k] ? " at " + new Date(D.atTime(k, it.slipAt[k])).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : ""));
+            parts.push("slipped" + (it.slipAt[k] ? " at " + new Date(D.atTime(k, it.slipAt[k])).toLocaleTimeString(UP.i18n.loc(), { hour: "numeric", minute: "2-digit" }) : ""));
             var sl = it.slips[k];
             if (sl) parts = parts.concat(sl.t.map(function (x) { return UP.stats.label(C.TRIG, x); }), sl.c.map(function (x) { return UP.stats.label(C.CTX, x); }));
           }

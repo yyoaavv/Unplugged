@@ -50,7 +50,7 @@
   /* a backup file: everything except the PIN and device-only bits */
   function exportObj(d) {
     var o = toStored(d, false);
-    delete o.remLast; delete o.lastBackup; delete o.backupNag; delete o.iosNag;
+    delete o.remLast; delete o.lastBackup; delete o.backupNag; delete o.iosNag; delete o.lastAuto; delete o.recapSeen;
     return o;
   }
 

@@ -178,7 +178,56 @@
     return { money: Math.round(cleanDays * (c.d || 0) * 100) / 100, minutes: cleanDays * (c.m || 0), has: (c.d || 0) > 0 || (c.m || 0) > 0 };
   }
 
-  var api = { streak: streak, analyze: analyze, ACH: ACH, unlocked: unlocked, triggers: triggers, fade: fade, urgeInsights: urgeInsights,
+  /* The hours when urges and slips tend to hit. Needs a handful of timed events.
+     Returns null, or { n, hour, dow } where dow is a weekday number only when
+     one day clearly stands out. */
+  function riskWindow(it) {
+    var ev = [];
+    it.urgeLog.forEach(function (e) { if (e.t > 0) ev.push(new Date(e.t)); });
+    Object.keys(it.slipAt || {}).forEach(function (k) { if (it.log[k] === "slip") ev.push(new Date(D.atTime(k, it.slipAt[k]))); });
+    var n = ev.length; if (n < 5) return null;
+    var h = [], i, dows = [0, 0, 0, 0, 0, 0, 0];
+    for (i = 0; i < 24; i++) h.push(0);
+    ev.forEach(function (d) { h[d.getHours()]++; dows[d.getDay()]++; });
+    var best = -1, bv = 0;
+    for (i = 0; i < 24; i++) {
+      var v = h[i] + (h[(i + 23) % 24] + h[(i + 1) % 24]) * 0.5;
+      if (v > bv) { bv = v; best = i; }
+    }
+    if (best < 0 || bv < n * 0.3) return null;
+    var td = 0; dows.forEach(function (c, j) { if (c > dows[td]) td = j; });
+    var dow = dows[td] >= 3 && dows[td] >= n * 0.4 ? td : null;
+    return { n: n, hour: best, dow: dow };
+  }
+  /* is `d` inside the warning window (30 minutes before the hour, up to its end)? */
+  function inRisk(w, d) {
+    if (!w) return false;
+    if (w.dow !== null && d.getDay() !== w.dow) return false;
+    var m = d.getHours() * 60 + d.getMinutes(), a = w.hour * 60 - 30, b = w.hour * 60 + 60;
+    return m >= a && m < b;
+  }
+
+  /* The last 7 days up to and including asOf, against the 7 before. */
+  function weekly(data, asOf) {
+    var days = [], prev = [], i;
+    for (i = 6; i >= 0; i--) days.push(D.addDays(asOf, -i));
+    for (i = 13; i >= 7; i--) prev.push(D.addDays(asOf, -i));
+    var out = { clean: 0, slip: 0, unlogged: 0, urges: 0, prevClean: 0, prevSlip: 0, mood: 0, moodN: 0, bestStreak: 0, items: [] };
+    data.items.filter(function (it) { return !it.archived; }).forEach(function (it) {
+      var r = { id: it.id, name: it.name, clean: 0, slip: 0, urges: 0, cur: streak(it.log, asOf).cur };
+      days.forEach(function (k) { if (it.log[k] === "clean") r.clean++; else if (it.log[k] === "slip") r.slip++; r.urges += it.urges[k] || 0; });
+      prev.forEach(function (k) { if (it.log[k] === "clean") out.prevClean++; else if (it.log[k] === "slip") out.prevSlip++; });
+      out.clean += r.clean; out.slip += r.slip; out.urges += r.urges;
+      if (r.cur > out.bestStreak) out.bestStreak = r.cur;
+      out.items.push(r);
+    });
+    days.forEach(function (k) { var e = (data.notes || {})[k]; if (e && e.m) { out.mood += e.m; out.moodN++; } });
+    out.mood = out.moodN ? Math.round(out.mood / out.moodN * 10) / 10 : 0;
+    out.days = days;
+    return out;
+  }
+
+  var api = { riskWindow: riskWindow, inRisk: inRisk, weekly: weekly, streak: streak, analyze: analyze, ACH: ACH, unlocked: unlocked, triggers: triggers, fade: fade, urgeInsights: urgeInsights,
     moodInsight: moodInsight, summ: summ, saved: saved, pct: pct, label: label };
   if (NODE) module.exports = api;
   else { root.UP = root.UP || {}; root.UP.stats = api; }
