@@ -24,7 +24,7 @@ The app has four tabs (a bottom bar on phones, with the help button in the middl
 - **Undo:** logging a slip, clearing a day, filling a range, archiving or deleting an addiction all show an Undo button.
 - **Slip journal:** when you log a slip, an optional 2-second survey asks about the time, the trigger (Stress, Boredom, Fatigue, Loneliness, Late at night, Peer pressure, Low mood), where you were, and when. Skip it any time, or add details later.
 - **Pattern insights:** each addiction's Stats turns your tags into plain-language insights, such as your most common trigger, setting and time of day.
-- **Urge wins:** tap "I rode out an urge" (on the Today tab, an addiction's Overview, or in the help panel) to log urges you felt and didn't act on. Wins show up in Stats and unlock awards.
+- **Urge wins:** tap "I rode out an urge" (on the Today tab, an addiction's Overview, or in the help panel) to log urges you felt and didn't act on. Wins show up in Stats and unlock awards. Forgot one? Pick the day on an addiction's calendar and add it there, with the time if you know it.
 - **When urges hit:** every urge records the time it hit, and the help panel can ask what set it off. Stats shows the time of day and day of the week your urges come, the most common trigger, and whether your slips happen in the same window.
 - **Morning pledge:** on the Today tab, press and hold for 5 seconds to commit to today. A ring fills as you hold, with a gentle tick each second, and it counts how many days in a row you've pledged.
 - **Mood and notes:** pick how you feel each day (Awful to Great) and write a note, on the Today tab or for any day on an addiction's Overview. The Journal shows every past note, mood and slip, newest first, and lets you edit them. Stats compares your mood on clean days and slip days.
@@ -37,16 +37,16 @@ The app has four tabs (a bottom bar on phones, with the help button in the middl
 - **Your reasons:** pick built-in reasons for each addiction or write your own; one is shown back to you when an urge hits.
 - **Streaks and awards:** current and best streak, milestones from day one to a full year, and extra badges for each addiction, with a short celebration at each streak milestone (you can turn celebrations off in Settings).
 - **Stats:** for each addiction, the last 30 days, weekday breakdown, six-month trend, longest streaks and a year heatmap. The Stats tab also shows everything combined.
-- **Daily reminder:** pick a time and get a nudge, only if something isn't logged yet. It looks at every addiction. In the browser it shows while the app is open. The Android app sends a notification for each addiction you haven't logged, with **I stayed clean** and **I slipped** buttons right on the notification, and logging cancels it.
+- **Daily reminder:** pick a time and get a nudge, only if something isn't logged yet. It looks at every addiction. In the browser it shows while the app is open. The Android app sends a notification for each addiction you haven't logged, with **I stayed clean** and **I slipped** buttons right on the notification, and logging cancels it. If you don't open the app for a while, a plain daily reminder keeps coming for about six weeks. On Android 14 and later, Settings offers to allow exact alarms so reminders arrive right on time.
 - **Help shortcut:** long-press the app icon (Android app or installed web app) and pick **I need help now** to jump straight to the help panel.
 - **App lock:** protect the app with a 4 to 8 digit PIN, locking right away or after 1 or 5 minutes. It's a privacy screen, not encryption.
 - **Themes:** ten themes, each with light and dark mode: Sage (the default), Sky, Lavender, Blush, Peach, Butter, Mint, Oat, Monochrome, and a custom color. Buttons and options take a soft tint of the theme color in light mode and turn black in dark mode.
-- **Move to a new phone:** show a QR code (or copy a link) that carries your whole backup, including every addiction. Scan it on the new phone, open the link and tap Import.
+- **Move to a new phone:** show a QR code (or copy a link) that carries your whole backup, including every addiction and your settings. Scan it on the new phone, open the link and tap Import. Add a passphrase and the link can only be opened with it.
 - **Share your progress:** make a read-only snapshot link or QR code for someone you trust, such as an accountability partner. It shows streaks and which days were clean or slipped for each addiction, along with the addiction names. It never shows your reasons, triggers or notes.
-- **Backup:** export and import your data as a JSON file. On Android, export opens the share sheet so you can save it to Drive, Files or email. Settings shows when you last backed up, and the Progress tab reminds you if it's been a while. Backups from older versions still import.
+- **Backup:** export and import your data as a JSON file, optionally protected with a passphrase (AES-256 encryption; without the passphrase the file can't be read, and a forgotten passphrase can't be recovered). On Android, export opens the share sheet so you can save it to Drive, Files or email. Settings shows when you last backed up, and the Progress tab reminds you if it's been a while. Backups from older versions still import.
 - **Ten languages:** English, Hebrew, Spanish, Chinese (Simplified), Hindi, Arabic, French, Portuguese, Russian and Bengali. Pick one in Settings, or leave it on Automatic to follow your device. Hebrew and Arabic flip the whole layout right to left. The app is written in English and translated in place, so a string without a translation just stays English. Translations live in `js/lang/`, one file per language, and a test checks that every file covers every string.
 - **If-then plans:** for each trigger (Stress, Boredom and so on) write what you'll do when it hits. Your plans appear in the help panel the moment you need them.
-- **Smart nudges (optional):** once you've logged about five urges or slips with a time, the app finds the hour you're most at risk (and the weekday, if one stands out) and shows a gentle heads-up 30 minutes before, with your reasons and plans one tap away. The Android app sends it as a notification. Everything is worked out on your device.
+- **Smart nudges (optional):** once you've logged about five urges or slips with a time, the app finds the hour you're most at risk (and the weekday, if one stands out) and shows a gentle heads-up 30 minutes before, with your reasons and plans one tap away. Recent events count the most and anything older than six months is left out, so the nudge follows how things are now. The Android app sends it as a notification. Everything is worked out on your device.
 - **Weekly recap:** the last 7 days against the 7 before: clean days, slips, urges you rode out and your mood, as a card on the Progress tab, in Stats, and as a Sunday evening notification on Android.
 - **Automatic backup (Android):** once a week the app saves a JSON copy of your data to `Documents/Unplugged` and keeps the latest eight. No server and no account.
 - **Home screen widget (Android):** a widget with **Clean** and **Slipped** buttons for the selected addiction, so you can check in without opening the app. Taps are applied the next time the app opens, with an Undo.
@@ -58,7 +58,7 @@ The app has four tabs (a bottom bar on phones, with the help button in the middl
 
 All data is stored in your browser's `localStorage`. Nothing is sent anywhere. The app asks the browser to keep its storage persistent, and on iPhone it reminds you to add it to your Home Screen, since Safari can clear data for websites you haven't opened in a week.
 
-Transfer and share links keep the data inside the part of the address after the `#`, which browsers never send to any server. The data is compressed into the link itself, so anyone who has a transfer link or QR code can read your whole log, for every addiction. Treat it like a password and don't post it. Share links show the name of each addiction you track, so only send them to someone you trust. The app makes no network requests at all: the font (Bricolage Grotesque, under the SIL Open Font License) is bundled in `assets/fonts`.
+Transfer and share links keep the data inside the part of the address after the `#`, which browsers never send to any server. The data is compressed into the link itself, so anyone who has a transfer link or QR code can read your whole log, for every addiction, unless you protect it with a passphrase. Treat an unprotected link like a password and don't post it; send a passphrase separately from its link. Share links show the name of each addiction you track, so only send them to someone you trust. The app makes no network requests at all: the font (Bricolage Grotesque, under the SIL Open Font License) is bundled in `assets/fonts`. The web page carries a Content Security Policy that makes the browser enforce this: only the app's own files can load and no request can leave the page.
 
 Clearing your browser data erases your log, so use **Settings > Export backup** regularly. Backups and transfer links never include your PIN.
 
@@ -91,7 +91,7 @@ then visit `http://localhost:8000`.
 | `js/lang/` | `keys.js` (every translatable string, with an id) and one dictionary per language: `he`, `es`, `zh`, `hi`, `ar`, `fr`, `pt`, `ru`, `bn` |
 | `js/main.js` | Starts the app |
 | `js/prelock.js` | Covers the app before it paints when an app lock is set |
-| `tests/` | Tests for the streak, timer, range, risk-window, recap and migration logic, and a check that every language file is complete |
+| `tests/` | `core.test.js` (streak, timer, range, risk-window, recap, migration and encryption logic), `i18n.test.js` (every language file is complete), `structure.test.js` (every script is loaded and cached, every UI message is translatable, the CSP is there), `smoke.js` (opens the app in a real browser and walks through the main flow) |
 | `scripts/patch-android.js` | Adds permissions, the help shortcut, app links and the home screen widget to the generated Android project |
 | `manifest.json` | PWA name, colors, icons and the help shortcut |
 | `sw.js` | Service worker for offline use |
@@ -100,9 +100,10 @@ then visit `http://localhost:8000`.
 | `assets/images/icon.svg`, `icon-maskable.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | App icons used when installing the app from the browser |
 | `assets/images/apple-touch-icon.png` | iPhone and iPad home screen icon (iOS needs PNG) |
 | `assets/images/icon-only.png`, `icon-foreground.png`, `icon-background.png` | Source images for the Android app icon (1024 x 1024) |
-| `package.json`, `capacitor.config.json` | Settings for building the Android app |
+| `package.json`, `package-lock.json`, `capacitor.config.json` | Settings and exact dependency versions for building the Android app |
+| `.prettierrc.json` | Code formatting settings (`npm run format`) |
 | `.github/workflows/build-apk.yml` | Runs the tests, builds the APK in GitHub Actions and publishes it as a release |
-| `.github/workflows/test.yml` | Runs the tests on every push and pull request |
+| `.github/workflows/test.yml` | Runs the tests and the browser smoke test on every push and pull request |
 | `.gitignore` | Keeps build folders and signing keys out of git |
 
 All the icons use the same colors: the robot in sage `#7DA487` on a soft `#f2f6f1` background.
@@ -115,7 +116,7 @@ The repository includes a GitHub Actions workflow that builds the APK for you, w
 2. Every push to `main` publishes the APK as the **latest release**. The download link at the top of this README and the **Download the Android app** button in Settings both point to it. Without a signing key (below) it is a debug build, which can't update over an older install.
 3. Open the APK on your phone and allow installing from unknown sources.
 
-Every build gets a higher version number, so a new APK installs over the old one and keeps all your data.
+Every build gets a higher version number (the major and minor version from `package.json`, then the build number, such as 2.0.57), so a new APK installs over the old one and keeps all your data. If two pushes come close together, the older build is cancelled. Dependencies are installed with `npm ci` from `package-lock.json`, so a build only changes when you change it.
 
 The Android launcher icon is built from `icon-only.png`, `icon-foreground.png` and `icon-background.png` in `assets/images/`. To change the app icon, replace those three files and push.
 
@@ -151,9 +152,19 @@ npm test
 
 They run once in each of several time zones (Jerusalem, New York, Auckland and UTC), so daylight saving changes and midnight edge cases are covered.
 
+There's also a browser smoke test that opens the real app in Chromium, adds an addiction, logs a slip, exports and imports plain and passphrase-protected backups, and fails on any page error or Content Security Policy violation:
+
+```
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Both run in GitHub Actions on every push and pull request. Run `npm run format` before committing to keep the code style consistent.
+
 ## Updating
 
-Just push. The service worker fetches the newest files whenever you're online and only falls back to the cached copy when you're offline, so installed copies update on their own. Bump the `CACHE` version at the top of `sw.js` only if you remove files and want old copies cleaned out. If you add a file, add it to the `CORE` list in `sw.js` so it works offline. To add or fix a translation, edit the language file in `js/lang/` and run `npm test`. A push also builds a fresh APK.
+Just push. The service worker fetches the newest files whenever you're online and only falls back to the cached copy when you're offline, so installed copies update on their own. Bump the `CACHE` version at the top of `sw.js` only if you remove files and want old copies cleaned out. If you add a file, add it to the `CORE` list in `sw.js` so it works offline (a test fails if you forget). To add or fix a translation, edit the language file in `js/lang/` and run `npm test`. A push also builds a fresh APK.
 
 ## Disclaimer
 

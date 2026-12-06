@@ -2,6 +2,10 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The app never goes online. This policy makes the browser enforce that: only the
+     app's own files can load, and no request can leave the page. The Android build
+     removes it (Capacitor injects its own bridge script there). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" data-csp>
 <title>Unplugged</title>
 <meta name="theme-color" content="#f2f6f1">
 <meta name="description" content="A private, offline habit tracker.">
@@ -128,6 +132,7 @@
     <p class="lbl">Felt an urge and didn't act on it? Log the win.</p>
     <div class="row">
       <button class="clean ic" id="btnUrge" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg><span>I rode out an urge</span></button>
+      <label class="lbl urge-at" for="urgeTime">at <input type="time" id="urgeTime" aria-label="When the urge hit (optional)"></label>
     </div>
     <div class="urge-line">
       <span id="urgeMsg" class="lbl" role="status"></span>
@@ -309,6 +314,7 @@
       </div>
       <div class="row range" style="margin-top:14px"><label>Time<input type="time" id="remTime"></label></div>
       <p class="lbl" id="remNote" style="margin:12px 0 0"></p>
+      <div id="exactBox" hidden style="margin-top:10px"><p class="lbl" style="margin:0 0 8px">Your phone may deliver reminders a few minutes late. Allow exact alarms for Unplugged so they come right on time.</p><button class="ghost" id="exactGo" type="button">Allow on-time reminders</button></div>
     </section>
     <section>
       <h2>Smart nudges</h2>

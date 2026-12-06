@@ -24,7 +24,12 @@ test("day keys survive daylight saving changes", () => {
 });
 
 test("elapsed counts whole days by the calendar, even across a clock change", () => {
-  for (const [a, b] of [["2026-03-26", "2026-03-28"], ["2026-03-07", "2026-03-09"], ["2026-10-24", "2026-10-26"], ["2026-10-31", "2026-11-02"]]) {
+  for (const [a, b] of [
+    ["2026-03-26", "2026-03-28"],
+    ["2026-03-07", "2026-03-09"],
+    ["2026-10-24", "2026-10-26"],
+    ["2026-10-31", "2026-11-02"]
+  ]) {
     assert.equal(D.elapsed(D.atTime(a, "00:00"), D.atTime(b, "00:00")).days, 2, a + " to " + b);
     assert.equal(D.elapsed(D.atTime(a, "22:00"), D.atTime(b, "21:00")).days, 1);
     assert.equal(D.elapsed(D.atTime(a, "22:00"), D.atTime(b, "22:30")).days, 2);
@@ -46,7 +51,9 @@ test("streaks run straight through a daylight saving change", () => {
   const l = {};
   for (let k = "2026-03-20"; k <= "2026-04-05"; k = D.addDays(k, 1)) l[k] = "clean";
   const s = S.streak(l, "2026-04-05");
-  assert.equal(s.cur, 17); assert.equal(s.best, 17); assert.equal(s.total, 17);
+  assert.equal(s.cur, 17);
+  assert.equal(s.best, 17);
+  assert.equal(s.total, 17);
 });
 
 test("a new addiction started in the past counts those days as clean, and today waits for a check-in", () => {
@@ -68,7 +75,8 @@ test("unlogged days are filled in as clean when the app catches up, so the strea
 });
 
 test("a day cleared by hand isn't filled in again", () => {
-  const t0 = at("2026-06-01", "10:00"), now = at("2026-06-10");
+  const t0 = at("2026-06-01", "10:00"),
+    now = at("2026-06-10");
   const it = M.normalizeItem(M.freshItem("X", "general", t0, now), now);
   M.setLog(it, "2026-06-05", null, null, now);
   M.catchUp(it, now);
@@ -102,17 +110,35 @@ test("a slip on a past day without a time restarts the timer at the next midnigh
   assert.equal(M.setSlipTime(it, "2026-06-10", "19:00", now), false, "not in the future");
 });
 
-test("moving the start later clears clean days before it; earlier fills them in", () => {
+test("a slip today keeps its time: clearing it is refused instead of moving the timer to now", () => {
+  const now = at("2026-06-10", "15:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.setLog(it, "2026-06-10", "slip", "09:00", now);
+  assert.equal(M.setSlipTime(it, "2026-06-10", "", now), false);
+  assert.equal(it.slipAt["2026-06-10"], "09:00");
+  assert.equal(it.since, D.atTime("2026-06-10", "09:00"));
+  /* recomputing never invents a time on its own */
+  delete it.slipAt["2026-06-10"];
+  M.recomputeSince(it, now);
+  assert.equal(it.slipAt["2026-06-10"], undefined);
+  /* but loading data with an untimed slip today still gives it one, once */
+  const back = M.normalizeItem(JSON.parse(JSON.stringify(it)), now);
+  assert.equal(back.slipAt["2026-06-10"], "15:00");
+});
+
+test("moving the start later clears every logged day before it; earlier fills them in", () => {
   const now = at("2026-06-20");
   const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
   M.setLog(it, "2026-06-03", "slip", null, now);
   let r = M.setStart(it, at("2026-06-10"), now);
   assert.equal(r.cleared, 8); /* the 1st to the 9th except the slip on the 3rd */
+  assert.equal(r.slips, 1, "the slip before the new start goes too");
   assert.equal(it.log["2026-06-05"], undefined);
-  assert.equal(it.log["2026-06-03"], "slip");
+  assert.equal(it.log["2026-06-03"], undefined);
+  assert.equal(it.slipAt["2026-06-03"], undefined);
   assert.equal(S.analyze(it, "2026-06-20").clean, 10);
   r = M.setStart(it, at("2026-05-28"), now);
-  assert.equal(r.filled, 12); /* 28th to the 9th, minus the slip on the 3rd */
+  assert.equal(r.filled, 13); /* the 28th to the 9th */
   assert.equal(it.log["2026-05-28"], "clean");
 });
 
@@ -132,11 +158,27 @@ test("range checks catch mistakes and count overwritten days", () => {
 
 test("older saved data migrates: resetAt becomes a slip time, and only the current run's gaps are filled", () => {
   const now = at("2026-06-10", "12:00");
-  const old = { v: 4, mode: "dark", accent: "sky", items: [{ id: "a1", name: "Old", start: at("2026-05-01"), focus: "porn",
-    log: { "2026-05-01": "clean", "2026-05-04": "clean", "2026-06-05": "slip", "2026-06-07": "clean" }, resetAt: D.atTime("2026-06-05", "22:10"), picked: ["respect", "nope"] }], sel: "a1" };
+  const old = {
+    v: 4,
+    mode: "dark",
+    accent: "sky",
+    items: [
+      {
+        id: "a1",
+        name: "Old",
+        start: at("2026-05-01"),
+        focus: "porn",
+        log: { "2026-05-01": "clean", "2026-05-04": "clean", "2026-06-05": "slip", "2026-06-07": "clean" },
+        resetAt: D.atTime("2026-06-05", "22:10"),
+        picked: ["respect", "nope"]
+      }
+    ],
+    sel: "a1"
+  };
   const d = ST.fromStored(old, now);
   const it = d.items[0];
-  assert.equal(d.s.mode, "dark"); assert.equal(d.s.accent, "sky");
+  assert.equal(d.s.mode, "dark");
+  assert.equal(d.s.accent, "sky");
   assert.equal(it.slipAt["2026-06-05"], "22:10");
   assert.equal(it.since, D.atTime("2026-06-05", "22:10"));
   assert.equal(it.log["2026-05-02"], undefined, "older gaps stay as logged");
@@ -150,7 +192,10 @@ test("older saved data migrates: resetAt becomes a slip time, and only the curre
 
 test("the very first single-habit format still imports", () => {
   const now = at("2026-06-10");
-  const d = ST.fromStored({ log: { "2026-06-01": "clean", "2026-06-02": "slip" }, reasons: "my why", focus: "alcohol" }, now);
+  const d = ST.fromStored(
+    { log: { "2026-06-01": "clean", "2026-06-02": "slip" }, reasons: "my why", focus: "alcohol" },
+    now
+  );
   assert.equal(d.items.length, 1);
   assert.equal(d.items[0].name, "Alcohol");
   assert.equal(d.items[0].reasons, "my why");
@@ -171,6 +216,21 @@ test("urges: logging, undo and insights", () => {
   assert.ok(u.lines[0].indexOf("evening") > 0);
   assert.equal(S.fade(it).n, 1);
   assert.equal(M.undoUrge(it, now), 2);
+});
+
+test("urges can be added to an earlier day, with or without a time", () => {
+  const now = at("2026-06-10", "18:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  assert.equal(M.addUrge(it, now, { day: "2026-06-08", time: "22:30" }), 1);
+  assert.equal(it.urgeLog[0].t, D.atTime("2026-06-08", "22:30"));
+  assert.equal(M.addUrge(it, now, { day: "2026-06-08" }), 2);
+  assert.equal(it.urgeLog[1].t, undefined, "no made-up time for an earlier day");
+  assert.equal(M.addUrge(it, now, { day: "2026-06-11" }), -1, "not in the future");
+  assert.equal(M.addUrge(it, now, { time: "19:00" }), -1, "not later today");
+  assert.equal(M.addUrge(it, now, { time: "07:15" }), 1);
+  assert.equal(it.urgeLog[2].t, D.atTime("2026-06-10", "07:15"));
+  assert.equal(M.undoUrge(it, now, "2026-06-08"), 1);
+  assert.equal(M.urgesOn(it, "2026-06-10"), 1, "undo only touches the day it's given");
 });
 
 test("achievement dates come from the log", () => {
@@ -196,17 +256,51 @@ test("share and transfer links round-trip", async () => {
   M.setLog(it, "2026-05-25", "slip", "13:00", now);
   const pl = P.packLog(it.log);
   assert.deepEqual(P.unpackLog(pl.s, pl.l), it.log);
-  const data = { s: M.normalizeSettings({ mode: "dark" }), items: [it], sel: it.id, notes: { "2026-06-09": { m: 4, t: "ok" } }, pledges: { "2026-06-09": 1 } };
+  const data = {
+    s: M.normalizeSettings({ mode: "dark", lang: "he", risk: true, autoBackup: false, recapOn: false }),
+    items: [it],
+    sel: it.id,
+    notes: { "2026-06-09": { m: 4, t: "ok" } },
+    pledges: { "2026-06-09": 1 }
+  };
   const str = await P.pack(P.transferObj(data));
   const back = P.readTransfer(await P.unpack(str), now);
-  const d2 = ST.fromStored(Object.assign({}, back.s, { items: back.items, notes: back.notes, pledges: back.pledges, sel: back.sel }), now);
+  const d2 = ST.fromStored(
+    Object.assign({}, back.s, { items: back.items, notes: back.notes, pledges: back.pledges, sel: back.sel }),
+    now
+  );
   assert.deepEqual(d2.items[0].log, it.log);
   assert.equal(d2.items[0].slipAt["2026-05-25"], "13:00");
+  assert.equal(d2.s.lang, "he", "language moves with the transfer");
+  assert.equal(d2.s.risk, true);
+  assert.equal(d2.s.autoBackup, false);
+  assert.equal(d2.s.recapOn, false);
   assert.equal(d2.notes["2026-06-09"].t, "ok");
   assert.equal(d2.s.mode, "dark");
   const sh = P.shareObj(data, "2026-06-10");
   assert.equal(sh.a[0].n, "Smoking");
   assert.equal(S.summ(P.unpackLog(sh.a[0].ls, sh.a[0].ll), "2026-06-10").slip, 1);
+});
+
+test("protected backups and links: right passphrase opens, wrong one is refused", async () => {
+  const now = at("2026-06-10");
+  const it = M.normalizeItem(M.freshItem("Smoking", "nicotine", at("2026-05-20"), now), now);
+  const backup = ST.exportObj({ s: M.normalizeSettings({}), items: [it], sel: it.id, notes: {}, pledges: {} });
+  const sealed = await P.seal(backup, "correct horse");
+  assert.ok(P.isSealed(sealed));
+  assert.ok(!JSON.stringify(sealed).includes("Smoking"), "nothing readable inside");
+  assert.deepEqual(await P.unseal(sealed, "correct horse"), backup);
+  await assert.rejects(P.unseal(sealed, "wrong horse"), /wrong/);
+  const tampered = Object.assign({}, sealed, { data: sealed.data.slice(0, -4) + "AAAA" });
+  await assert.rejects(P.unseal(tampered, "correct horse"), /wrong/);
+
+  const packed = await P.pack(
+    P.transferObj({ s: M.normalizeSettings({}), items: [it], sel: it.id, notes: {}, pledges: {} })
+  );
+  const link = await P.sealLink(packed, "pass phrase");
+  assert.match(link, /^[A-Za-z0-9_-]+$/, "safe to put in a link");
+  assert.equal(await P.openLink(link, "pass phrase"), packed);
+  await assert.rejects(P.openLink(link, "nope"), /wrong/);
 });
 
 test("notes and pledges", () => {
@@ -228,7 +322,10 @@ test("if-then plans: only known triggers are kept, trimmed and saved in backups"
   assert.equal(M.setPlan(it, "stress", "  go for a walk  "), true);
   assert.equal(M.setPlan(it, "nonsense", "x"), false);
   assert.equal(it.plans.stress, "go for a walk");
-  const back = ST.fromStored(ST.exportObj({ s: M.normalizeSettings({}), lock: null, items: [it], sel: it.id, notes: {}, pledges: {} }), at("2026-05-02"));
+  const back = ST.fromStored(
+    ST.exportObj({ s: M.normalizeSettings({}), lock: null, items: [it], sel: it.id, notes: {}, pledges: {} }),
+    at("2026-05-02")
+  );
   assert.equal(back.items[0].plans.stress, "go for a walk");
   M.setPlan(it, "stress", "");
   assert.deepEqual(it.plans, {});
@@ -236,37 +333,68 @@ test("if-then plans: only known triggers are kept, trimmed and saved in backups"
 
 test("new settings are normalised and old data still loads", () => {
   const s = M.normalizeSettings({ lang: "he", risk: 1, autoBackup: false, recapSeen: "2026-05-03" });
-  assert.equal(s.lang, "he"); assert.equal(s.risk, true); assert.equal(s.autoBackup, false); assert.equal(s.recapSeen, "2026-05-03");
+  assert.equal(s.lang, "he");
+  assert.equal(s.risk, true);
+  assert.equal(s.autoBackup, false);
+  assert.equal(s.recapSeen, "2026-05-03");
   const d = M.normalizeSettings({ lang: "../etc", recapSeen: "x" });
-  assert.equal(d.lang, "auto"); assert.equal(d.risk, false); assert.equal(d.autoBackup, true); assert.equal(d.recapSeen, "");
+  assert.equal(d.lang, "auto");
+  assert.equal(d.risk, false);
+  assert.equal(d.autoBackup, true);
+  assert.equal(d.recapSeen, "");
 });
 
 test("risk window needs enough events, finds the peak hour and only names a weekday that stands out", () => {
-  const it = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
-  assert.equal(S.riskWindow(it), null);
+  const now = at("2026-05-20");
+  const it = M.freshItem("Test", "general", at("2026-04-01"), now);
+  assert.equal(S.riskWindow(it, now), null);
   /* six urges at 21:xx on Fridays */
-  ["2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08"].forEach((k, i) => M.addUrge(it, new Date(2026, +k.slice(5, 7) - 1, +k.slice(8), 21, 5 + i).getTime()));
-  const w = S.riskWindow(it);
-  assert.equal(w.hour, 21); assert.equal(w.dow, 5); assert.equal(w.n, 6);
-  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 45)), true);   /* a Friday, 15 min inside the lead-in */
-  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 10)), false);  /* too early */
-  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 22, 10)), false);  /* after the window */
-  assert.equal(S.inRisk(w, new Date(2026, 4, 14, 21, 30)), false);  /* a Thursday */
+  ["2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08"].forEach((k, i) =>
+    M.addUrge(it, new Date(2026, +k.slice(5, 7) - 1, +k.slice(8), 21, 5 + i).getTime())
+  );
+  const w = S.riskWindow(it, now);
+  assert.equal(w.hour, 21);
+  assert.equal(w.dow, 5);
+  assert.equal(w.n, 6);
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 45)), true); /* a Friday, 15 min inside the lead-in */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 20, 10)), false); /* too early */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 15, 22, 10)), false); /* after the window */
+  assert.equal(S.inRisk(w, new Date(2026, 4, 14, 21, 30)), false); /* a Thursday */
   /* spread over different days and times: no pattern */
   const it2 = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
   [1, 4, 8, 12, 16, 20].forEach((h, i) => M.addUrge(it2, new Date(2026, 3, 2 + i, h, 0).getTime()));
-  assert.equal(S.riskWindow(it2), null);
+  assert.equal(S.riskWindow(it2, now), null);
+});
+
+test("risk window favours recent events and forgets old ones", () => {
+  const now = at("2026-12-01");
+  const it = M.freshItem("Test", "general", at("2026-01-01"), now);
+  /* a strong old pattern at 08:00 in January... */
+  for (let d = 1; d <= 8; d++) M.addUrge(it, new Date(2026, 0, d * 2, 8, 0).getTime());
+  assert.equal(S.riskWindow(it, now), null, "events older than 180 days are ignored");
+  /* ...three events at 08:00 in August, and five recent ones at 22:00 */
+  for (let d = 1; d <= 3; d++) M.addUrge(it, new Date(2026, 7, d * 3, 8, 0).getTime());
+  for (let d = 1; d <= 5; d++) M.addUrge(it, new Date(2026, 10, 20 + d, 22, 0).getTime());
+  const w = S.riskWindow(it, now);
+  assert.equal(w.hour, 22, "the recent evening pattern wins");
+  assert.equal(w.n, 8);
 });
 
 test("weekly recap counts the last 7 days against the 7 before", () => {
   const now = at("2026-05-20");
   const it = M.freshItem("Test", "general", at("2026-05-01"), now);
   for (let i = 0; i < 14; i++) it.log[D.addDays("2026-05-07", i)] = i === 9 ? "slip" : "clean";
-  it.urges["2026-05-19"] = 2; it.urges["2026-05-10"] = 5;
+  it.urges["2026-05-19"] = 2;
+  it.urges["2026-05-10"] = 5;
   const notes = { "2026-05-19": { m: 4, t: "" }, "2026-05-18": { m: 2, t: "" } };
   const w = S.weekly({ items: [it], notes }, "2026-05-20");
-  assert.equal(w.clean, 6); assert.equal(w.slip, 1); assert.equal(w.urges, 2);
-  assert.equal(w.prevClean, 7); assert.equal(w.prevSlip, 0);
-  assert.equal(w.mood, 3); assert.equal(w.moodN, 2);
-  assert.equal(w.days.length, 7); assert.equal(w.days[6], "2026-05-20");
+  assert.equal(w.clean, 6);
+  assert.equal(w.slip, 1);
+  assert.equal(w.urges, 2);
+  assert.equal(w.prevClean, 7);
+  assert.equal(w.prevSlip, 0);
+  assert.equal(w.mood, 3);
+  assert.equal(w.moodN, 2);
+  assert.equal(w.days.length, 7);
+  assert.equal(w.days[6], "2026-05-20");
 });

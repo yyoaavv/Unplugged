@@ -7,33 +7,55 @@ const path = require("path");
 
 const root = path.join(__dirname, "..", "android", "app", "src", "main");
 const manifestPath = path.join(root, "AndroidManifest.xml");
-if (!fs.existsSync(manifestPath)) { console.error("No Android project found. Run `npx cap add android` first."); process.exit(1); }
+if (!fs.existsSync(manifestPath)) {
+  console.error("No Android project found. Run `npx cap add android` first.");
+  process.exit(1);
+}
 let m = fs.readFileSync(manifestPath, "utf8");
 
-/* permissions: vibration, notifications, and re-scheduling reminders after a restart */
-["android.permission.VIBRATE", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"].forEach((p) => {
-  if (!m.includes('"' + p + '"')) m = m.replace("</manifest>", '    <uses-permission android:name="' + p + '" />\n</manifest>');
+/* permissions: vibration, notifications, re-scheduling reminders after a restart,
+   and exact alarms so reminders come on time (Android 12+) */
+[
+  "android.permission.VIBRATE",
+  "android.permission.POST_NOTIFICATIONS",
+  "android.permission.RECEIVE_BOOT_COMPLETED",
+  "android.permission.SCHEDULE_EXACT_ALARM"
+].forEach((p) => {
+  if (!m.includes('"' + p + '"'))
+    m = m.replace("</manifest>", '    <uses-permission android:name="' + p + '" />\n</manifest>');
 });
 
 /* the main activity: open unplugged:// links and declare the shortcuts */
 const act = /<activity[\s\S]*?android:name="\.MainActivity"[\s\S]*?>/;
-if (!act.test(m)) { console.error("Couldn't find MainActivity in AndroidManifest.xml"); process.exit(1); }
+if (!act.test(m)) {
+  console.error("Couldn't find MainActivity in AndroidManifest.xml");
+  process.exit(1);
+}
 if (!m.includes('android:scheme="unplugged"')) {
-  m = m.replace(act, (tag) => tag + `
+  m = m.replace(
+    act,
+    (tag) =>
+      tag +
+      `
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="unplugged" />
             </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />`);
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />`
+  );
 }
 fs.writeFileSync(manifestPath, m);
 
 /* the shortcut itself (long-press the app icon) */
-const pkg = (fs.readFileSync(path.join(__dirname, "..", "capacitor.config.json"), "utf8").match(/"appId"\s*:\s*"([^"]+)"/) || [])[1] || "io.github.yyoaavv.unplugged";
+const pkg =
+  (fs.readFileSync(path.join(__dirname, "..", "capacitor.config.json"), "utf8").match(/"appId"\s*:\s*"([^"]+)"/) ||
+    [])[1] || "io.github.yyoaavv.unplugged";
 fs.mkdirSync(path.join(root, "res", "xml"), { recursive: true });
-fs.writeFileSync(path.join(root, "res", "xml", "shortcuts.xml"), `<?xml version="1.0" encoding="utf-8"?>
+fs.writeFileSync(
+  path.join(root, "res", "xml", "shortcuts.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="help"
@@ -48,22 +70,133 @@ fs.writeFileSync(path.join(root, "res", "xml", "shortcuts.xml"), `<?xml version=
             android:targetClass="${pkg}.MainActivity" />
     </shortcut>
 </shortcuts>
-`);
+`
+);
 
 /* ---------- strings for the shortcut and the widget, in every language ---------- */
 const T = {
-  en: ["Help now", "I need help now", "Your streak, with Clean and Slipped buttons", "Clean", "Slipped", "days", "Logged clean ✓", "Slip logged ✓", "Open Unplugged to set up your widget"],
-  he: ["עזרה עכשיו", "אני צריך/ה עזרה עכשיו", "הרצף שלך, עם כפתורי נקי ונפלתי", "נקי", "נפלתי", "ימים", "נרשם: נקי ✓", "נרשמה נפילה ✓", "פתחו את Unplugged כדי להגדיר את הווידג׳ט"],
-  es: ["Ayuda ya", "Necesito ayuda ahora", "Tu racha, con botones Limpio y Recaí", "Limpio", "Recaí", "días", "Registrado: limpio ✓", "Recaída registrada ✓", "Abre Unplugged para configurar el widget"],
-  zh: ["现在求助", "我现在需要帮助", "你的连续天数，附带“坚持”和“失误”按钮", "坚持", "失误", "天", "已记录：坚持 ✓", "已记录失误 ✓", "打开 Unplugged 完成小组件设置"],
-  hi: ["अभी मदद", "मुझे अभी मदद चाहिए", "आपकी लगातार दिनों की गिनती, ‘साफ़’ और ‘फिसला’ बटनों के साथ", "साफ़", "फिसला", "दिन", "साफ़ दर्ज ✓", "फिसलना दर्ज ✓", "विजेट सेट करने के लिए Unplugged खोलें"],
-  ar: ["مساعدة الآن", "أحتاج إلى مساعدة الآن", "سلسلة أيامك، مع زرّي «نظيف» و«انتكست»", "نظيف", "انتكست", "يوم", "سُجّل: نظيف ✓", "سُجّلت انتكاسة ✓", "افتح Unplugged لإعداد الأداة"],
-  fr: ["Aide", "J’ai besoin d’aide maintenant", "Votre série, avec les boutons Propre et Rechute", "Propre", "Rechute", "jours", "Enregistré : propre ✓", "Rechute enregistrée ✓", "Ouvrez Unplugged pour configurer le widget"],
-  pt: ["Ajuda agora", "Preciso de ajuda agora", "Sua sequência, com botões Limpo e Recaí", "Limpo", "Recaí", "dias", "Registrado: limpo ✓", "Recaída registrada ✓", "Abra o Unplugged para configurar o widget"],
-  ru: ["Помощь", "Мне нужна помощь сейчас", "Ваша серия с кнопками «Чисто» и «Сорвался»", "Чисто", "Сорвался", "дн.", "Записано: чисто ✓", "Срыв записан ✓", "Откройте Unplugged, чтобы настроить виджет"],
-  bn: ["এখনই সাহায্য", "আমার এখনই সাহায্য দরকার", "আপনার ধারাবাহিক দিন, ‘পরিষ্কার’ ও ‘পিছলে গেছি’ বোতামসহ", "পরিষ্কার", "পিছলে গেছি", "দিন", "নথিভুক্ত: পরিষ্কার ✓", "পদস্খলন নথিভুক্ত ✓", "উইজেট সেট করতে Unplugged খুলুন"]
+  en: [
+    "Help now",
+    "I need help now",
+    "Your streak, with Clean and Slipped buttons",
+    "Clean",
+    "Slipped",
+    "days",
+    "Logged clean ✓",
+    "Slip logged ✓",
+    "Open Unplugged to set up your widget"
+  ],
+  he: [
+    "עזרה עכשיו",
+    "אני צריך/ה עזרה עכשיו",
+    "הרצף שלך, עם כפתורי נקי ונפלתי",
+    "נקי",
+    "נפלתי",
+    "ימים",
+    "נרשם: נקי ✓",
+    "נרשמה נפילה ✓",
+    "פתחו את Unplugged כדי להגדיר את הווידג׳ט"
+  ],
+  es: [
+    "Ayuda ya",
+    "Necesito ayuda ahora",
+    "Tu racha, con botones Limpio y Recaí",
+    "Limpio",
+    "Recaí",
+    "días",
+    "Registrado: limpio ✓",
+    "Recaída registrada ✓",
+    "Abre Unplugged para configurar el widget"
+  ],
+  zh: [
+    "现在求助",
+    "我现在需要帮助",
+    "你的连续天数，附带“坚持”和“失误”按钮",
+    "坚持",
+    "失误",
+    "天",
+    "已记录：坚持 ✓",
+    "已记录失误 ✓",
+    "打开 Unplugged 完成小组件设置"
+  ],
+  hi: [
+    "अभी मदद",
+    "मुझे अभी मदद चाहिए",
+    "आपकी लगातार दिनों की गिनती, ‘साफ़’ और ‘फिसला’ बटनों के साथ",
+    "साफ़",
+    "फिसला",
+    "दिन",
+    "साफ़ दर्ज ✓",
+    "फिसलना दर्ज ✓",
+    "विजेट सेट करने के लिए Unplugged खोलें"
+  ],
+  ar: [
+    "مساعدة الآن",
+    "أحتاج إلى مساعدة الآن",
+    "سلسلة أيامك، مع زرّي «نظيف» و«انتكست»",
+    "نظيف",
+    "انتكست",
+    "يوم",
+    "سُجّل: نظيف ✓",
+    "سُجّلت انتكاسة ✓",
+    "افتح Unplugged لإعداد الأداة"
+  ],
+  fr: [
+    "Aide",
+    "J’ai besoin d’aide maintenant",
+    "Votre série, avec les boutons Propre et Rechute",
+    "Propre",
+    "Rechute",
+    "jours",
+    "Enregistré : propre ✓",
+    "Rechute enregistrée ✓",
+    "Ouvrez Unplugged pour configurer le widget"
+  ],
+  pt: [
+    "Ajuda agora",
+    "Preciso de ajuda agora",
+    "Sua sequência, com botões Limpo e Recaí",
+    "Limpo",
+    "Recaí",
+    "dias",
+    "Registrado: limpo ✓",
+    "Recaída registrada ✓",
+    "Abra o Unplugged para configurar o widget"
+  ],
+  ru: [
+    "Помощь",
+    "Мне нужна помощь сейчас",
+    "Ваша серия с кнопками «Чисто» и «Сорвался»",
+    "Чисто",
+    "Сорвался",
+    "дн.",
+    "Записано: чисто ✓",
+    "Срыв записан ✓",
+    "Откройте Unplugged, чтобы настроить виджет"
+  ],
+  bn: [
+    "এখনই সাহায্য",
+    "আমার এখনই সাহায্য দরকার",
+    "আপনার ধারাবাহিক দিন, ‘পরিষ্কার’ ও ‘পিছলে গেছি’ বোতামসহ",
+    "পরিষ্কার",
+    "পিছলে গেছি",
+    "দিন",
+    "নথিভুক্ত: পরিষ্কার ✓",
+    "পদস্খলন নথিভুক্ত ✓",
+    "উইজেট সেট করতে Unplugged খুলুন"
+  ]
 };
-const NAMES = ["shortcut_help_short", "shortcut_help_long", "widget_desc", "widget_clean", "widget_slip", "widget_days", "widget_done_clean", "widget_done_slip", "widget_open"];
+const NAMES = [
+  "shortcut_help_short",
+  "shortcut_help_long",
+  "widget_desc",
+  "widget_clean",
+  "widget_slip",
+  "widget_days",
+  "widget_done_clean",
+  "widget_done_slip",
+  "widget_open"
+];
 const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "\\'").replace(/"/g, '\\"');
 function writeStrings(folder, list) {
   const dir = path.join(root, "res", folder);
@@ -72,14 +205,18 @@ function writeStrings(folder, list) {
   let body = NAMES.map((n, i) => `    <string name="${n}">${esc(list[i])}</string>`).join("\n");
   if (folder === "values" && fs.existsSync(file)) {
     let x = fs.readFileSync(file, "utf8");
-    NAMES.forEach((n) => { x = x.replace(new RegExp('\\s*<string name="' + n + '">[\\s\\S]*?</string>'), ""); });
+    NAMES.forEach((n) => {
+      x = x.replace(new RegExp('\\s*<string name="' + n + '">[\\s\\S]*?</string>'), "");
+    });
     fs.writeFileSync(file, x.replace("</resources>", body + "\n</resources>"));
   } else fs.writeFileSync(file, `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${body}\n</resources>\n`);
 }
 Object.keys(T).forEach((l) => {
   if (l === "en") writeStrings("values", T.en);
-  else if (l === "he") { writeStrings("values-he", T.he); writeStrings("values-iw", T.he); }
-  else writeStrings("values-" + l, T[l]);
+  else if (l === "he") {
+    writeStrings("values-he", T.he);
+    writeStrings("values-iw", T.he);
+  } else writeStrings("values-" + l, T[l]);
 });
 
 /* ---------- home-screen widget ---------- */
@@ -87,11 +224,14 @@ const javaDir = path.join(root, "java", ...pkg.split("."));
 fs.mkdirSync(javaDir, { recursive: true });
 fs.mkdirSync(path.join(root, "res", "layout"), { recursive: true });
 fs.mkdirSync(path.join(root, "res", "drawable"), { recursive: true });
-const shape = (c, r) => `<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="${c}" /><corners android:radius="${r}dp" /></shape>\n`;
+const shape = (c, r) =>
+  `<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="${c}" /><corners android:radius="${r}dp" /></shape>\n`;
 fs.writeFileSync(path.join(root, "res", "drawable", "widget_bg.xml"), shape("#1F2421", 22));
 fs.writeFileSync(path.join(root, "res", "drawable", "widget_btn_clean.xml"), shape("#7DA487", 14));
 fs.writeFileSync(path.join(root, "res", "drawable", "widget_btn_slip.xml"), shape("#3A413D", 14));
-fs.writeFileSync(path.join(root, "res", "layout", "unplugged_widget.xml"), `<?xml version="1.0" encoding="utf-8"?>
+fs.writeFileSync(
+  path.join(root, "res", "layout", "unplugged_widget.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="14dp" android:background="@drawable/widget_bg">
@@ -114,14 +254,20 @@ fs.writeFileSync(path.join(root, "res", "layout", "unplugged_widget.xml"), `<?xm
     <TextView android:id="@+id/widget_done" android:layout_width="match_parent" android:layout_height="40dp"
         android:gravity="center_vertical" android:textSize="14sp" android:textColor="#9FC3AA" android:visibility="gone" />
 </LinearLayout>
-`);
-fs.writeFileSync(path.join(root, "res", "xml", "unplugged_widget_info.xml"), `<?xml version="1.0" encoding="utf-8"?>
+`
+);
+fs.writeFileSync(
+  path.join(root, "res", "xml", "unplugged_widget_info.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp" android:minHeight="110dp" android:targetCellWidth="4" android:targetCellHeight="2"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/unplugged_widget"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/widget_desc" />
-`);
-fs.writeFileSync(path.join(javaDir, "UnpluggedWidget.java"), `package ${pkg};
+`
+);
+fs.writeFileSync(
+  path.join(javaDir, "UnpluggedWidget.java"),
+  `package ${pkg};
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -263,15 +409,19 @@ public class UnpluggedWidget extends AppWidgetProvider {
         return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }
-`);
+`
+);
 /* register the widget in the manifest */
 let mf = fs.readFileSync(manifestPath, "utf8");
 if (!mf.includes("UnpluggedWidget")) {
-  mf = mf.replace("</application>", `        <receiver android:name=".UnpluggedWidget" android:exported="true">
+  mf = mf.replace(
+    "</application>",
+    `        <receiver android:name=".UnpluggedWidget" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/unplugged_widget_info" />
         </receiver>
-    </application>`);
+    </application>`
+  );
   fs.writeFileSync(manifestPath, mf);
 }
 console.log("Android project patched: permissions, help shortcut, unplugged:// links, widget and translated labels.");

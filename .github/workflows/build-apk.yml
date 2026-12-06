@@ -1,11 +1,16 @@
 name: Build Android APK
 
 # Runs when you push to main/master, or by hand from the Actions tab.
+# (Pull requests only run the tests, in test.yml.)
 on:
   push:
     branches: [main, master]
-  pull_request:
   workflow_dispatch:
+
+# Two quick pushes: the older build is cancelled, so they never race to publish.
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 
 # Needed to publish the APK as a GitHub Release
 permissions:
@@ -28,8 +33,8 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies (exact versions from package-lock.json)
+        run: npm ci
 
       - name: Run the tests
         run: npm test
@@ -42,6 +47,10 @@ jobs:
           cp -r assets/fonts www/assets/
           cp assets/images/*.svg assets/images/apple-touch-icon.png assets/images/icon-192.png assets/images/icon-512.png assets/images/icon-maskable-512.png www/assets/images/
           # sw.js is left out on purpose: the app files are already inside the APK
+          # The web page's Content Security Policy would block the bridge script
+          # Capacitor injects, so the APK's copy goes without it.
+          sed -i '/<!-- The app never goes online/,/data-csp>/d' www/index.html
+          if grep -q "Content-Security-Policy" www/index.html; then echo "::error::CSP still in www/index.html"; exit 1; fi
 
       - name: Make the app icon sources
         run: |
@@ -63,7 +72,10 @@ jobs:
 
       - name: Set the version (each build gets a higher number so updates install)
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          # versionName is major.minor from package.json plus the build number, e.g. 2.0.57
+          BASE=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          echo "VERSION_NAME=$BASE.${{ github.run_number }}" >> "$GITHUB_ENV"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"$BASE.${{ github.run_number }}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
       # With a signing key in the repo secrets, every build is signed with the SAME key,
@@ -107,12 +119,20 @@ jobs:
       # Always published, so the download button on the site works. Signed builds update
       # cleanly over each other; without a signing key the APK is a debug build and
       # an existing install has to be removed first (back up your data before that).
+      # The release is updated in place rather than deleted and recreated, so the
+      # download link keeps working while it publishes.
       - name: Publish as the latest release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          TITLE: "Unplugged ${{ env.VERSION_NAME }}"
+          NOTES: "Android app, version ${{ env.VERSION_NAME }} (build ${{ github.run_number }}). Download Unplugged.apk below and open it on your phone. ${{ env.HAS_KEY != 'true' && 'This build is not signed with a fixed key, so installing it over an older copy needs the old one removed first. Export a backup before that.' || '' }}"
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Unplugged.apk --target "$GITHUB_SHA" --latest \
-            --title "Unplugged (build ${{ github.run_number }})" \
-            --notes "Android app, version 1.0.${{ github.run_number }}. Download Unplugged.apk below and open it on your phone. ${{ env.HAS_KEY != 'true' && 'This build is not signed with a fixed key, so installing it over an older copy needs the old one removed first. Export a backup before that.' || '' }}"
+          if gh release view latest >/dev/null 2>&1; then
+            # move the tag to this commit, then swap the file and the notes
+            gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
+            gh release upload latest Unplugged.apk --clobber
+            gh release edit latest --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release create latest Unplugged.apk --target "$GITHUB_SHA" --latest --title "$TITLE" --notes "$NOTES"
+          fi
