@@ -6,7 +6,11 @@ const zones = ["Asia/Jerusalem", "America/New_York", "Pacific/Auckland", "UTC"];
 let failed = false;
 for (const tz of zones) {
   console.log("\n=== Time zone: " + tz + " ===");
-  const r = spawnSync(process.execPath, ["--test", path.join(__dirname, "core.test.js"), path.join(__dirname, "i18n.test.js")], { stdio: "inherit", env: Object.assign({}, process.env, { TZ: tz }) });
+  const r = spawnSync(
+    process.execPath,
+    ["--test", path.join(__dirname, "core.test.js"), path.join(__dirname, "i18n.test.js")],
+    { stdio: "inherit", env: Object.assign({}, process.env, { TZ: tz }) }
+  );
   if (r.status !== 0) failed = true;
 }
 process.exit(failed ? 1 : 0);
