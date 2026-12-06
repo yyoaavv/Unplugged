@@ -567,14 +567,23 @@
                   var res = M.setStart(it, ms, now);
                   if (res.slips)
                     msg =
-                      "Saved. Cleared " + ui.plural(res.cleared + res.slips, "logged day") + " from before the new start.";
+                      "Saved. Cleared " +
+                      ui.plural(res.cleared + res.slips, "logged day") +
+                      " from before the new start.";
                   else if (res.cleared)
                     msg = "Saved. Cleared " + ui.plural(res.cleared, "clean day") + " from before the new start.";
                 }
               };
               ui.closeX();
               /* moving the start can clear days, so offer Undo for it */
-              if (newStart) app.undoable(it, function () { return msg; }, applyEdit);
+              if (newStart)
+                app.undoable(
+                  it,
+                  function () {
+                    return msg;
+                  },
+                  applyEdit
+                );
               else {
                 applyEdit();
                 app.changed(it);

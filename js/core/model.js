@@ -427,8 +427,7 @@
     if (!t) {
       if (k === today(now)) return false;
       delete it.slipAt[k];
-    }
-    else {
+    } else {
       if (!D.isTime(t) || D.atTime(k, t) > now) return false;
       it.slipAt[k] = t;
       var r = it.slips[k] || (it.slips[k] = { t: [], c: [], w: "" });

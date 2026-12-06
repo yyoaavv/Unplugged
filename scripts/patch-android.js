@@ -13,11 +13,13 @@ if (!fs.existsSync(manifestPath)) {
 }
 let m = fs.readFileSync(manifestPath, "utf8");
 
-/* permissions: vibration, notifications, and re-scheduling reminders after a restart */
+/* permissions: vibration, notifications, re-scheduling reminders after a restart,
+   and exact alarms so reminders come on time (Android 12+) */
 [
   "android.permission.VIBRATE",
   "android.permission.POST_NOTIFICATIONS",
-  "android.permission.RECEIVE_BOOT_COMPLETED"
+  "android.permission.RECEIVE_BOOT_COMPLETED",
+  "android.permission.SCHEDULE_EXACT_ALARM"
 ].forEach((p) => {
   if (!m.includes('"' + p + '"'))
     m = m.replace("</manifest>", '    <uses-permission android:name="' + p + '" />\n</manifest>');

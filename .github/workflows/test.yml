@@ -1,6 +1,6 @@
 name: Tests
 
-# Runs the streak, timer and date tests on every push and pull request.
+# Runs the logic tests and a browser smoke test on every push and pull request.
 on:
   push:
   pull_request:
@@ -15,3 +15,17 @@ jobs:
           node-version: 20
       - name: Run the tests in several time zones
         run: node tests/run.js
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Install dependencies (exact versions from package-lock.json)
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Open the app and walk through the main flow
+        run: npm run test:e2e

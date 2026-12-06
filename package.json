@@ -5,6 +5,8 @@
   "description": "Unplugged - private urge and streak tracker",
   "scripts": {
     "test": "node tests/run.js",
+    "test:e2e": "node tests/smoke.js",
+    "format": "prettier --write \"js/**/*.js\" sw.js \"tests/*.js\" \"scripts/*.js\"",
     "android:patch": "node scripts/patch-android.js"
   },
   "dependencies": {
@@ -19,6 +21,8 @@
     "@capacitor/share": "^6.0.4"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/assets": "^3.0.5",
+    "playwright": "1.63.0",
+    "prettier": "^3.3.0"
   }
 }

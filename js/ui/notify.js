@@ -20,6 +20,9 @@
     BASE_ID = 1000,
     RECAP_ID = 4000,
     RISK_ID = 5000,
+    TAIL_ID = 3000,
+    TAIL_DAYS = 45,
+    MAX_PENDING = 400,
     S = UP.stats;
   function LN() {
     return N.plugin("LocalNotifications");
@@ -195,13 +198,7 @@
             i++;
           }
         }
-        if (!app.data.s.remind.on)
-          return list.length
-            ? n.schedule({ notifications: list }).then(function () {
-                return true;
-              })
-            : false;
-        for (d = 0; d < DAYS_AHEAD; d++) {
+        for (d = 0; d < (app.data.s.remind.on ? DAYS_AHEAD : 0); d++) {
           var day = D.addDays(app.today, d),
             at = D.atTime(day, remTime());
           if (at <= now + 30000) continue;
@@ -225,6 +222,26 @@
             });
           });
         }
+        /* Past the first two weeks, one plain reminder a day, so someone who
+           hasn't opened the app in a while still gets a nudge. */
+        if (app.data.s.remind.on && items.length) {
+          for (d = DAYS_AHEAD; d < TAIL_DAYS; d++) {
+            var tday = D.addDays(app.today, d);
+            list.push({
+              id: TAIL_ID + d,
+              title: "Unplugged",
+              body: T("Time for today's check-in. How did it go?"),
+              schedule: { at: new Date(D.atTime(tday, remTime())), allowWhileIdle: true },
+              autoCancel: true,
+              group: "checkin"
+            });
+          }
+        }
+        /* Android allows an app about 500 pending alarms: keep the soonest */
+        list.sort(function (a, b) {
+          return a.schedule.at - b.schedule.at;
+        });
+        list = list.slice(0, MAX_PENDING);
         return list.length
           ? n.schedule({ notifications: list }).then(function () {
               return true;
@@ -306,7 +323,50 @@
     $("remNote").textContent = NATIVE
       ? "Reminders arrive even when the app is closed, one for each addiction you haven't logged, with buttons to check in right from the notification."
       : "In the browser, reminders only show while Unplugged is open. The Android app can remind you in the background.";
+    checkExact();
   }
+  /* Android 12+: without the exact alarm permission, reminders can arrive late.
+     Android 14 turns it off for new installs, so offer to open the setting. */
+  var exactState = "";
+  function checkExact() {
+    var n = LN(),
+      R = app.data.s.remind;
+    var need = NATIVE && n && n.checkExactNotificationSetting && (R.on || app.data.s.risk);
+    if (!need) {
+      $("exactBox").hidden = true;
+      return;
+    }
+    if (exactState) {
+      $("exactBox").hidden = exactState !== "denied";
+      return;
+    }
+    exactState = "checking";
+    Promise.resolve(n.checkExactNotificationSetting())
+      .then(function (r) {
+        exactState = (r && r.exact_alarm) || "granted";
+      })
+      .catch(function () {
+        exactState = "granted";
+      })
+      .then(function () {
+        $("exactBox").hidden = exactState !== "denied";
+      });
+  }
+  $("exactGo").onclick = function () {
+    var n = LN();
+    if (!n || !n.changeExactNotificationSetting) return;
+    Promise.resolve(n.changeExactNotificationSetting())
+      .then(function (r) {
+        exactState = (r && r.exact_alarm) || "";
+        $("exactBox").hidden = exactState !== "denied";
+        schedule();
+      })
+      .catch(function () {});
+  };
+  N.onResume(function () {
+    exactState = "";
+    if (NATIVE) checkExact();
+  });
   document.querySelectorAll("#remSeg button").forEach(function (b) {
     b.onclick = function () {
       var R = app.data.s.remind;
