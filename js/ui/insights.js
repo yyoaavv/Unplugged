@@ -14,7 +14,7 @@
     if (!app.data.s.risk || document.documentElement.classList.contains("locked")) return [];
     var now = new Date();
     return app.items().filter(function (it) {
-      return S.inRisk(S.riskWindow(it), now);
+      return S.inRisk(S.riskWindow(it, now.getTime()), now);
     });
   }
   var riskKey = "";

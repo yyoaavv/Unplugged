@@ -1,5 +1,6 @@
 /* Browser smoke test: opens the real app in Chromium and walks through the main
-   flow (add an addiction, log a slip, check the stats, export a backup), failing
+   flow (add an addiction, log a slip, check the stats, export and import plain and
+   passphrase-protected backups), failing
    on any page error or Content Security Policy violation.
    Run with `npm run test:e2e` after `npx playwright install chromium`. */
 "use strict";
@@ -69,6 +70,11 @@ function check(ok, msg) {
       return d.items && d.items.length === 1;
     });
     check(true, "an addiction can be added and is saved");
+    if (process.env.SHOTS) {
+      await page.locator("#btnUrge").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(process.env.SHOTS, "urges.png") });
+    }
 
     await page.click("#dBack").catch(() => {});
     await page.click("nav button[data-tab='today']:visible, button[data-tab='today']:visible");
@@ -86,12 +92,72 @@ function check(ok, msg) {
     check(await page.locator("#asEmpty").isHidden(), "the stats tab opens and shows the addiction");
 
     await page.click("button[data-tab='settings']:visible");
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
+    const x = page.locator("#xover");
+    await page.click("#export");
+    let [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      x.getByRole("button", { name: "Export", exact: true }).click()
+    ]);
     const backup = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
     check(
       Array.isArray(backup.items) && backup.items.length === 1 && !backup.lock,
-      "export makes a backup without the PIN"
+      "export without a passphrase makes a plain backup without the PIN"
     );
+
+    /* a protected backup: encrypted, and only opens with the right passphrase */
+    await page.click("#export");
+    await x.locator("input[type=password]").nth(0).fill("short");
+    await x.getByRole("button", { name: "Export", exact: true }).click();
+    check((await x.locator(".pass-msg").textContent()).includes("8 characters"), "a short passphrase is refused");
+    await x.locator("input[type=password]").nth(0).fill("correct horse");
+    await x.locator("input[type=password]").nth(1).fill("correct horse");
+    [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      x.getByRole("button", { name: "Export", exact: true }).click()
+    ]);
+    const sealedPath = await dl.path();
+    const sealedText = fs.readFileSync(sealedPath, "utf8");
+    check(
+      JSON.parse(sealedText).unplugged === "protected" && !sealedText.includes("Smoking"),
+      "a protected backup has nothing readable in it"
+    );
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem("reset-tracker-v1"));
+      d.items[0].name = "Changed";
+      localStorage.setItem("reset-tracker-v1", JSON.stringify(d));
+    });
+    await page.reload();
+    await page.waitForSelector("html.ready");
+    await page.click("button[data-tab='settings']:visible");
+    await page.setInputFiles("#file", {
+      name: "b.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(sealedText)
+    });
+    await x.locator("input[type=password]").fill("wrong horse");
+    await x.getByRole("button", { name: "Open", exact: true }).click();
+    await page.waitForFunction(() => /isn.t right/.test(document.querySelector("#xover .pass-msg").textContent));
+    check(true, "a wrong passphrase is refused");
+    await x.locator("input[type=password]").fill("correct horse");
+    await x.getByRole("button", { name: "Open", exact: true }).click();
+    await page.click("#askYes");
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem("reset-tracker-v1")).items[0].name.indexOf("Smoking") === 0
+    );
+    check(true, "the right passphrase restores the protected backup");
+
+    /* a protected "move to a new phone" link asks for the passphrase, then offers the import */
+    const frag = await page.evaluate(() =>
+      UP.pack.pack(UP.pack.transferObj(UP.app.data)).then((p) => UP.pack.sealLink(p, "link pass phrase"))
+    );
+    await page.goto(url + "#e=" + frag);
+    await page.waitForSelector("html.ready");
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "pass-dialog.png") });
+    await x.locator("input[type=password]").fill("link pass phrase");
+    await x.getByRole("button", { name: "Open", exact: true }).click();
+    await x.getByRole("button", { name: "Import and replace" }).waitFor();
+    check(true, "a protected transfer link opens with its passphrase");
+    await x.getByRole("button", { name: "Cancel" }).click();
 
     await page.reload();
     await page.waitForSelector("html.ready");

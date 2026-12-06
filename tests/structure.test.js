@@ -71,15 +71,17 @@ const i18n = require("../js/core/i18n.js");
    (not glued to a name or number with +). */
 const CALLS = /\b(?:toast|ask|noteEl|openX|btn|lblEl)\(\s*"((?:[^"\\]|\\.){4,})"\s*[,)]/g;
 const SETS = /\.textContent = "((?:[^"\\]|\\.){4,})";/g;
+const PROPS = /\b(?:title|sub|note|ok):\s*"((?:[^"\\]|\\.){4,})"\s*[,}\n]/g;
 
 test("every message written in js/ui has a translation", () => {
   const missing = [];
   list("js/ui").forEach((f) => {
     const src = read(f);
-    for (const re of [CALLS, SETS]) {
+    for (const re of [CALLS, SETS, PROPS]) {
       for (const m of src.matchAll(re)) {
         const s = JSON.parse('"' + m[1] + '"');
         if (!/[a-z]{3}/i.test(s)) continue;
+        if (s === "Unplugged" || /^[a-z]+$/.test(s)) continue; /* the app's name, and code ids */
         if (i18n._tr("he", s) === s) missing.push(f + ': "' + s + '"');
       }
     }

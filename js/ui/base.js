@@ -406,7 +406,7 @@
     if (!$("xover").classList.contains("open")) return;
     $("xover").classList.remove("open");
     document.body.classList.remove("noscroll");
-    if (/^#(t|s)=/.test(location.hash)) {
+    if (/^#(t|s|e)=/.test(location.hash)) {
       try {
         history.replaceState(null, "", location.pathname + location.search);
       } catch (e) {}
@@ -420,6 +420,85 @@
     if (e.target === $("xover")) closeX();
   });
   $("xClose").onclick = closeX;
+
+  /* A passphrase form in the sheet. o: { title, sub, note, ok, confirm (ask twice,
+     for a new passphrase), optional (empty means no passphrase), onDone(pass) }.
+     onDone may return a promise; if it rejects with Error("wrong") the form says
+     the passphrase isn't right and stays open. */
+  function passForm(o) {
+    openX(o.title, o.sub || "", function (b) {
+      function field(label, auto) {
+        var i = mk("input", "pass-in");
+        i.type = "password";
+        i.autocomplete = auto;
+        i.placeholder = label;
+        i.setAttribute("aria-label", label);
+        i.maxLength = 200;
+        b.appendChild(i);
+        return i;
+      }
+      var p1 = field("Passphrase", o.confirm ? "new-password" : "current-password"),
+        p2 = o.confirm ? field("Repeat passphrase", "new-password") : null;
+      if (o.note) b.appendChild(noteEl(o.note));
+      var msg = mk("p", "lbl pass-msg");
+      msg.setAttribute("role", "alert");
+      b.appendChild(msg);
+      var busy = false,
+        okB;
+      function run(pass) {
+        busy = true;
+        okB.disabled = true;
+        Promise.resolve()
+          .then(function () {
+            return o.onDone(pass);
+          })
+          .then(
+            function () {
+              busy = false;
+              okB.disabled = false;
+            },
+            function (e) {
+              busy = false;
+              okB.disabled = false;
+              msg.textContent =
+                e && e.message === "wrong" ? "That passphrase isn't right." : "Something went wrong. Try again.";
+              try {
+                p1.select();
+              } catch (x) {}
+            }
+          );
+      }
+      function go() {
+        if (busy) return;
+        msg.textContent = "";
+        var a = p1.value;
+        if (o.confirm) {
+          if (!a && !p2.value && o.optional) return run("");
+          if (a.length < 8) return void (msg.textContent = "Use at least 8 characters.");
+          if (a !== p2.value) return void (msg.textContent = "The two passphrases don't match.");
+        } else if (!a) return;
+        run(a);
+      }
+      [p1, p2].forEach(function (i) {
+        if (i)
+          i.onkeydown = function (e) {
+            if (e.key === "Enter") go();
+          };
+      });
+      var r = xrow();
+      okB = btn(o.ok || "Continue", "clean", go);
+      r.appendChild(okB);
+      r.appendChild(btn("Cancel", "ghost", closeX));
+      b.appendChild(r);
+      setTimeout(function () {
+        try {
+          p1.focus();
+        } catch (e) {}
+      }, 60);
+    });
+  }
+  var PASS_NOTE =
+    "Optional. With a passphrase, nobody can read it without the passphrase. If you forget it, it can't be opened.";
 
   /* ---------- Celebrations ---------- */
   var confAnim = 0;
@@ -536,6 +615,8 @@
   }
 
   UP.ui = {
+    passForm: passForm,
+    PASS_NOTE: PASS_NOTE,
     markName: markName,
     nameEl: nameEl,
     $: $,

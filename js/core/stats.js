@@ -448,24 +448,39 @@
 
   /* The hours when urges and slips tend to hit. Needs a handful of timed events.
      Returns null, or { n, hour, dow } where dow is a weekday number only when
-     one day clearly stands out. */
-  function riskWindow(it) {
-    var ev = [];
+     one day clearly stands out. `now` (ms) defaults to the current time. */
+  function riskWindow(it, now) {
+    now = now == null ? Date.now() : +now;
+    /* Recent events count most: an event loses half its weight every
+       HALF_LIFE days, and events older than MAX_AGE days are ignored, so a
+       pattern from long ago fades out instead of steering today's nudges. */
+    var HALF_LIFE = 45,
+      MAX_AGE = 180,
+      ev = [];
+    function add(ms) {
+      var age = (now - ms) / D.DAY;
+      if (age < -1 || age > MAX_AGE) return;
+      ev.push({ d: new Date(ms), w: Math.pow(0.5, Math.max(0, age) / HALF_LIFE) });
+    }
     it.urgeLog.forEach(function (e) {
-      if (e.t > 0) ev.push(new Date(e.t));
+      if (e.t > 0) add(e.t);
     });
     Object.keys(it.slipAt || {}).forEach(function (k) {
-      if (it.log[k] === "slip") ev.push(new Date(D.atTime(k, it.slipAt[k])));
+      if (it.log[k] === "slip") add(D.atTime(k, it.slipAt[k]));
     });
     var n = ev.length;
     if (n < 5) return null;
     var h = [],
       i,
-      dows = [0, 0, 0, 0, 0, 0, 0];
+      tw = 0,
+      dows = [0, 0, 0, 0, 0, 0, 0],
+      dowN = [0, 0, 0, 0, 0, 0, 0];
     for (i = 0; i < 24; i++) h.push(0);
-    ev.forEach(function (d) {
-      h[d.getHours()]++;
-      dows[d.getDay()]++;
+    ev.forEach(function (e) {
+      h[e.d.getHours()] += e.w;
+      dows[e.d.getDay()] += e.w;
+      dowN[e.d.getDay()]++;
+      tw += e.w;
     });
     var best = -1,
       bv = 0;
@@ -476,12 +491,12 @@
         best = i;
       }
     }
-    if (best < 0 || bv < n * 0.3) return null;
+    if (best < 0 || bv < tw * 0.3) return null;
     var td = 0;
     dows.forEach(function (c, j) {
       if (c > dows[td]) td = j;
     });
-    var dow = dows[td] >= 3 && dows[td] >= n * 0.4 ? td : null;
+    var dow = dowN[td] >= 3 && dows[td] >= tw * 0.4 ? td : null;
     return { n: n, hour: best, dow: dow };
   }
   /* is `d` inside the warning window (30 minutes before the hour, up to its end)? */

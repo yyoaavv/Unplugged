@@ -88,31 +88,71 @@
   };
 
   /* ---------- Backups ---------- */
+  /* Export asks for an optional passphrase first. With one, the file is
+     encrypted and can only be opened with it. */
   function exportNow() {
-    var o = UP.store.exportObj(app.data),
-      name = "unplugged-backup-" + app.today + ".json";
-    return UP.native.saveFile(name, JSON.stringify(o, null, 1)).then(
-      function (ok) {
-        if (ok === false) return;
-        app.data.s.lastBackup = Date.now();
-        app.data.s.backupNag = 0;
-        app.save();
-        app.render();
-        ui.toast(
-          UP.native.NATIVE
-            ? "Backup ready. Save it somewhere safe, like Drive or Files."
-            : "Backup saved to your downloads."
-        );
-      },
-      function () {
-        ui.toast("Couldn't save the backup. Try Move to a new phone > Copy link instead.");
+    if (!UP.pack.canSeal()) return saveBackup("");
+    ui.passForm({
+      title: "Export backup",
+      sub: "Your log, notes, reasons and settings, in one file.",
+      note: ui.PASS_NOTE,
+      ok: "Export",
+      confirm: true,
+      optional: true,
+      onDone: function (pass) {
+        ui.closeX();
+        return saveBackup(pass);
       }
-    );
+    });
+  }
+  function saveBackup(pass) {
+    var o = UP.store.exportObj(app.data),
+      name = "unplugged-backup-" + app.today + (pass ? "-protected" : "") + ".json";
+    return (pass ? UP.pack.seal(o, pass) : Promise.resolve(o))
+      .then(function (out) {
+        return UP.native.saveFile(name, JSON.stringify(out, null, 1));
+      })
+      .then(
+        function (ok) {
+          if (ok === false) return;
+          app.data.s.lastBackup = Date.now();
+          app.data.s.backupNag = 0;
+          app.save();
+          app.render();
+          ui.toast(
+            UP.native.NATIVE
+              ? "Backup ready. Save it somewhere safe, like Drive or Files."
+              : "Backup saved to your downloads."
+          );
+        },
+        function () {
+          ui.toast("Couldn't save the backup. Try Move to a new phone > Copy link instead.");
+        }
+      );
   }
   $("export").onclick = exportNow;
   $("import").onclick = function () {
     $("file").click();
   };
+  function importObj(p) {
+    if (!p || typeof p !== "object" || !(Array.isArray(p.items) || p.log)) throw new Error("bad");
+    var d = UP.store.fromStored(p),
+      have = app.data.items.length;
+    function go() {
+      app.adopt(d);
+      ui.toast("Backup imported.");
+    }
+    if (have)
+      ui.ask(
+        "Importing replaces everything on this device with the backup (" +
+          ui.plural(d.items.length, "addiction") +
+          "). Continue?",
+        "Import",
+        false,
+        go
+      );
+    else go();
+  }
   $("file").onchange = function (e) {
     var f = e.target.files[0];
     if (!f) return;
@@ -120,23 +160,25 @@
     r.onload = function () {
       try {
         var p = JSON.parse(r.result);
-        if (!p || typeof p !== "object" || !(Array.isArray(p.items) || p.log)) throw new Error("bad");
-        var d = UP.store.fromStored(p),
-          have = app.data.items.length;
-        function go() {
-          app.adopt(d);
-          ui.toast("Backup imported.");
+        if (UP.pack.isSealed(p)) {
+          ui.passForm({
+            title: "This backup is protected",
+            sub: "Enter the passphrase it was made with.",
+            ok: "Open",
+            onDone: function (pass) {
+              return UP.pack.unseal(p, pass).then(function (o) {
+                ui.closeX();
+                try {
+                  importObj(o);
+                } catch (x) {
+                  ui.toast("That file couldn't be read.");
+                }
+              });
+            }
+          });
+          return;
         }
-        if (have)
-          ui.ask(
-            "Importing replaces everything on this device with the backup (" +
-              ui.plural(d.items.length, "addiction") +
-              "). Continue?",
-            "Import",
-            false,
-            go
-          );
-        else go();
+        importObj(p);
       } catch (x) {
         ui.toast("That file couldn't be read.");
       }

@@ -503,19 +503,30 @@
     });
     return n;
   }
+  /* Log an urge you rode out. By default it happened now. `o.day` ("YYYY-MM-DD")
+     logs it on an earlier day, and `o.time` ("HH:MM") says when it hit; an earlier
+     day without a time is counted but left out of time-of-day patterns.
+     Returns that day's count, or -1 if the day or time is in the future. */
   function addUrge(it, now, o) {
     now = now || Date.now();
     o = o || {};
-    var k = today(now);
+    var k = D.isKey(o.day) ? o.day : today(now),
+      t = now;
+    if (k > today(now)) return -1;
+    if (D.isTime(o.time)) {
+      t = D.atTime(k, o.time);
+      if (t > now) return -1;
+    } else if (k !== today(now)) t = 0;
     it.urges[k] = Math.min(urgesOn(it, k) + 1, 999);
-    var e = { d: k, b: int(o.b, 1, 10, 0), a: int(o.a, 1, 10, 0), t: now };
+    var e = { d: k, b: int(o.b, 1, 10, 0), a: int(o.a, 1, 10, 0) };
+    if (t) e.t = t;
     if (ids([o.g], C.TRIG)[0]) e.g = o.g;
     it.urgeLog.push(e);
     if (it.urgeLog.length > 500) it.urgeLog.shift();
     return it.urges[k];
   }
-  function undoUrge(it, now) {
-    var k = today(now),
+  function undoUrge(it, now, day) {
+    var k = D.isKey(day) ? day : today(now),
       n = urgesOn(it, k);
     if (!n) return 0;
     if (n <= 1) delete it.urges[k];

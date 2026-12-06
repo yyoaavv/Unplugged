@@ -82,20 +82,57 @@
     app.save();
     app.render();
   }
+  /* Move to a new phone: ask for an optional passphrase, then make the link.
+     With a passphrase the link is encrypted ("#e=") and opens only with it. */
+  function transferFlow(then) {
+    if (!canLink()) return;
+    function make(pass) {
+      return P.pack(P.transferObj(app.data))
+        .then(function (packed) {
+          return pass
+            ? P.sealLink(packed, pass).then(function (x) {
+                return "e=" + x;
+              })
+            : "t=" + packed;
+        })
+        .then(
+          function (frag) {
+            backedUp();
+            then(linkBase() + "#" + frag, !!pass);
+          },
+          function () {
+            ui.toast("Couldn't make the link in this browser.");
+          }
+        );
+    }
+    if (!P.canSeal()) return void make("");
+    ui.passForm({
+      title: "Move to a new phone",
+      sub: "The link carries your whole log, notes and reasons.",
+      note: ui.PASS_NOTE,
+      ok: "Make the link",
+      confirm: true,
+      optional: true,
+      onDone: function (pass) {
+        ui.closeX();
+        return make(pass);
+      }
+    });
+  }
   $("mvQR").onclick = function () {
-    linkFlow("t", P.transferObj(app.data), function (url) {
-      backedUp();
+    transferFlow(function (url, locked) {
       showQR(
         url,
         "Move to a new phone",
         "On the new phone: scan this with the camera, open the link, then tap Import and replace.",
-        "Anyone who scans this can read your whole log, notes and reasons. Keep it private and don't post a screenshot."
+        locked
+          ? "This link is protected with your passphrase. Send the passphrase separately, not with the link."
+          : "Anyone who scans this can read your whole log, notes and reasons. Keep it private and don't post a screenshot."
       );
     });
   };
   $("mvLink").onclick = function () {
-    linkFlow("t", P.transferObj(app.data), function (url) {
-      backedUp();
+    transferFlow(function (url) {
       copyText(url);
     });
   };
@@ -235,8 +272,26 @@
       if (UP.help) setTimeout(UP.help.open, 50);
       return;
     }
-    var m = /^#([ts])=([A-Za-z0-9_-]+)$/.exec(h);
+    var m = /^#([tse])=([A-Za-z0-9_-]+)$/.exec(h);
     if (!m) return;
+    if (m[1] === "e") {
+      ui.passForm({
+        title: "This link is protected",
+        sub: "Enter the passphrase it was made with.",
+        ok: "Open",
+        onDone: function (pass) {
+          return P.openLink(m[2], pass)
+            .then(function (packed) {
+              return P.unpack(packed);
+            })
+            .then(function (o) {
+              if (!o || o.k !== "t") throw new Error("bad");
+              offerImport(o);
+            });
+        }
+      });
+      return;
+    }
     P.unpack(m[2])
       .then(function (o) {
         if (!o || typeof o !== "object") throw new Error("bad");

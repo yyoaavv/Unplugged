@@ -71,8 +71,17 @@
         day: "numeric",
         year: "numeric"
       }) + (st ? " - logged as " + (st === "clean" ? "clean" : "slipped" + slipT) : " - not logged yet");
-    var n = M.urgesOn(it, app.today);
-    $("urgeMsg").textContent = n ? ui.plural(n, "urge") + " ridden out today." : "None logged today yet.";
+    /* urges follow the day picked in the calendar, so you can add ones you forgot */
+    var n = M.urgesOn(it, k),
+      isToday = k === app.today;
+    $("urgeMsg").textContent = isToday
+      ? n
+        ? ui.plural(n, "urge") + " ridden out today."
+        : "None logged today yet."
+      : n
+        ? ui.plural(n, "urge") + " ridden out that day."
+        : "None logged that day.";
+    $("btnUrge").lastChild.textContent = isToday ? "I rode out an urge" : "Add an urge for this day";
     $("btnUrgeUndo").style.visibility = n ? "visible" : "hidden";
     renderWeek(it);
     renderCal(it);
@@ -363,15 +372,23 @@
   $("btnUrge").onclick = function () {
     var it = app.cur();
     if (!it) return;
-    var n = M.addUrge(it, Date.now());
+    var k = selDay(),
+      tm = $("urgeTime").value;
+    var n = M.addUrge(it, Date.now(), { day: k, time: tm });
+    if (n < 0) {
+      ui.toast("That time hasn't happened yet.");
+      return;
+    }
+    $("urgeTime").value = "";
     app.changed(it);
     ui.pop($("btnUrge"), "burst");
-    ui.toastIfFree("Logged. That's " + n + " today. You felt it and didn't act on it.");
+    if (k === app.today) ui.toastIfFree("Logged. That's " + n + " today. You felt it and didn't act on it.");
+    else ui.toastIfFree("Added to that day. You felt it and didn't act on it.");
   };
   $("btnUrgeUndo").onclick = function () {
     var it = app.cur();
     if (!it) return;
-    M.undoUrge(it, Date.now());
+    M.undoUrge(it, Date.now(), selDay());
     app.changed(it, true);
   };
 

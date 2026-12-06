@@ -154,7 +154,120 @@
     };
   }
 
+  /* ---------- Passphrase protection ----------
+     AES-GCM with a key made from the passphrase by PBKDF2 (SHA-256). Used for
+     protected backup files and protected transfer links. Without the passphrase
+     the data can't be read, and a wrong passphrase is detected, not guessed at. */
+  var ITER = 310000;
+  function subtle() {
+    var c = typeof crypto !== "undefined" ? crypto : null;
+    return c && c.subtle ? c : null;
+  }
+  function canSeal() {
+    return !!(subtle() && typeof TextEncoder !== "undefined");
+  }
+  function keyFrom(pass, salt, iter) {
+    var c = subtle();
+    return c.subtle
+      .importKey("raw", new TextEncoder().encode(String(pass).normalize("NFC")), "PBKDF2", false, ["deriveKey"])
+      .then(function (k) {
+        return c.subtle.deriveKey(
+          { name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" },
+          k,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      });
+  }
+  /* bytes -> salt(16) + iv(12) + ciphertext */
+  function sealBytes(u8, pass) {
+    if (!canSeal()) return Promise.reject(new Error("unsupported"));
+    var c = subtle(),
+      salt = c.getRandomValues(new Uint8Array(16)),
+      iv = c.getRandomValues(new Uint8Array(12));
+    return keyFrom(pass, salt, ITER)
+      .then(function (key) {
+        return c.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, u8);
+      })
+      .then(function (ct) {
+        var out = new Uint8Array(28 + ct.byteLength);
+        out.set(salt, 0);
+        out.set(iv, 16);
+        out.set(new Uint8Array(ct), 28);
+        return out;
+      });
+  }
+  /* rejects with Error("wrong") for a wrong passphrase or damaged data */
+  function openBytes(u8, pass, iter) {
+    if (!canSeal()) return Promise.reject(new Error("unsupported"));
+    if (!u8 || u8.length < 29) return Promise.reject(new Error("wrong"));
+    var c = subtle();
+    return keyFrom(pass, u8.slice(0, 16), iter || ITER)
+      .then(function (key) {
+        return c.subtle.decrypt({ name: "AES-GCM", iv: u8.slice(16, 28) }, key, u8.slice(28));
+      })
+      .then(
+        function (pt) {
+          return new Uint8Array(pt);
+        },
+        function () {
+          throw new Error("wrong");
+        }
+      );
+  }
+  /* a protected backup file */
+  function isSealed(o) {
+    return !!(o && typeof o === "object" && o.unplugged === "protected" && typeof o.data === "string");
+  }
+  function seal(obj, pass) {
+    return sealBytes(new TextEncoder().encode(JSON.stringify(obj)), pass).then(function (u8) {
+      return {
+        unplugged: "protected",
+        v: 1,
+        kdf: "PBKDF2-SHA256",
+        iter: ITER,
+        cipher: "AES-256-GCM",
+        data: b64enc(u8)
+      };
+    });
+  }
+  function unseal(o, pass) {
+    var u8;
+    try {
+      u8 = b64dec(o.data);
+    } catch (e) {
+      return Promise.reject(new Error("wrong"));
+    }
+    var iter = Math.floor(+o.iter);
+    if (!(iter >= 100000 && iter <= 5000000)) return Promise.reject(new Error("wrong"));
+    return openBytes(u8, pass, iter).then(function (pt) {
+      return JSON.parse(new TextDecoder().decode(pt));
+    });
+  }
+  /* a protected link payload: the packed string, sealed */
+  function sealLink(packed, pass) {
+    return sealBytes(new TextEncoder().encode(packed), pass).then(b64enc);
+  }
+  function openLink(str, pass) {
+    var u8;
+    try {
+      u8 = b64dec(str);
+    } catch (e) {
+      return Promise.reject(new Error("wrong"));
+    }
+    return openBytes(u8, pass).then(function (pt) {
+      return new TextDecoder().decode(pt);
+    });
+  }
+
   var api = {
+    canSeal: canSeal,
+    isSealed: isSealed,
+    seal: seal,
+    unseal: unseal,
+    sealLink: sealLink,
+    openLink: openLink,
     b64enc: b64enc,
     b64dec: b64dec,
     pack: pack,

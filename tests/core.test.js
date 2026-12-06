@@ -218,6 +218,21 @@ test("urges: logging, undo and insights", () => {
   assert.equal(M.undoUrge(it, now), 2);
 });
 
+test("urges can be added to an earlier day, with or without a time", () => {
+  const now = at("2026-06-10", "18:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  assert.equal(M.addUrge(it, now, { day: "2026-06-08", time: "22:30" }), 1);
+  assert.equal(it.urgeLog[0].t, D.atTime("2026-06-08", "22:30"));
+  assert.equal(M.addUrge(it, now, { day: "2026-06-08" }), 2);
+  assert.equal(it.urgeLog[1].t, undefined, "no made-up time for an earlier day");
+  assert.equal(M.addUrge(it, now, { day: "2026-06-11" }), -1, "not in the future");
+  assert.equal(M.addUrge(it, now, { time: "19:00" }), -1, "not later today");
+  assert.equal(M.addUrge(it, now, { time: "07:15" }), 1);
+  assert.equal(it.urgeLog[2].t, D.atTime("2026-06-10", "07:15"));
+  assert.equal(M.undoUrge(it, now, "2026-06-08"), 1);
+  assert.equal(M.urgesOn(it, "2026-06-10"), 1, "undo only touches the day it's given");
+});
+
 test("achievement dates come from the log", () => {
   const it = M.freshItem("X", "general", at("2026-01-01"), at("2026-01-01"));
   for (let k = "2026-01-01"; k <= "2026-01-10"; k = D.addDays(k, 1)) it.log[k] = "clean";
@@ -267,6 +282,27 @@ test("share and transfer links round-trip", async () => {
   assert.equal(S.summ(P.unpackLog(sh.a[0].ls, sh.a[0].ll), "2026-06-10").slip, 1);
 });
 
+test("protected backups and links: right passphrase opens, wrong one is refused", async () => {
+  const now = at("2026-06-10");
+  const it = M.normalizeItem(M.freshItem("Smoking", "nicotine", at("2026-05-20"), now), now);
+  const backup = ST.exportObj({ s: M.normalizeSettings({}), items: [it], sel: it.id, notes: {}, pledges: {} });
+  const sealed = await P.seal(backup, "correct horse");
+  assert.ok(P.isSealed(sealed));
+  assert.ok(!JSON.stringify(sealed).includes("Smoking"), "nothing readable inside");
+  assert.deepEqual(await P.unseal(sealed, "correct horse"), backup);
+  await assert.rejects(P.unseal(sealed, "wrong horse"), /wrong/);
+  const tampered = Object.assign({}, sealed, { data: sealed.data.slice(0, -4) + "AAAA" });
+  await assert.rejects(P.unseal(tampered, "correct horse"), /wrong/);
+
+  const packed = await P.pack(
+    P.transferObj({ s: M.normalizeSettings({}), items: [it], sel: it.id, notes: {}, pledges: {} })
+  );
+  const link = await P.sealLink(packed, "pass phrase");
+  assert.match(link, /^[A-Za-z0-9_-]+$/, "safe to put in a link");
+  assert.equal(await P.openLink(link, "pass phrase"), packed);
+  await assert.rejects(P.openLink(link, "nope"), /wrong/);
+});
+
 test("notes and pledges", () => {
   const notes = {};
   M.setNote(notes, "2026-06-10", 4, undefined);
@@ -309,13 +345,14 @@ test("new settings are normalised and old data still loads", () => {
 });
 
 test("risk window needs enough events, finds the peak hour and only names a weekday that stands out", () => {
-  const it = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
-  assert.equal(S.riskWindow(it), null);
+  const now = at("2026-05-20");
+  const it = M.freshItem("Test", "general", at("2026-04-01"), now);
+  assert.equal(S.riskWindow(it, now), null);
   /* six urges at 21:xx on Fridays */
   ["2026-04-03", "2026-04-10", "2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08"].forEach((k, i) =>
     M.addUrge(it, new Date(2026, +k.slice(5, 7) - 1, +k.slice(8), 21, 5 + i).getTime())
   );
-  const w = S.riskWindow(it);
+  const w = S.riskWindow(it, now);
   assert.equal(w.hour, 21);
   assert.equal(w.dow, 5);
   assert.equal(w.n, 6);
@@ -326,7 +363,21 @@ test("risk window needs enough events, finds the peak hour and only names a week
   /* spread over different days and times: no pattern */
   const it2 = M.freshItem("Test", "general", at("2026-04-01"), at("2026-05-20"));
   [1, 4, 8, 12, 16, 20].forEach((h, i) => M.addUrge(it2, new Date(2026, 3, 2 + i, h, 0).getTime()));
-  assert.equal(S.riskWindow(it2), null);
+  assert.equal(S.riskWindow(it2, now), null);
+});
+
+test("risk window favours recent events and forgets old ones", () => {
+  const now = at("2026-12-01");
+  const it = M.freshItem("Test", "general", at("2026-01-01"), now);
+  /* a strong old pattern at 08:00 in January... */
+  for (let d = 1; d <= 8; d++) M.addUrge(it, new Date(2026, 0, d * 2, 8, 0).getTime());
+  assert.equal(S.riskWindow(it, now), null, "events older than 180 days are ignored");
+  /* ...three events at 08:00 in August, and five recent ones at 22:00 */
+  for (let d = 1; d <= 3; d++) M.addUrge(it, new Date(2026, 7, d * 3, 8, 0).getTime());
+  for (let d = 1; d <= 5; d++) M.addUrge(it, new Date(2026, 10, 20 + d, 22, 0).getTime());
+  const w = S.riskWindow(it, now);
+  assert.equal(w.hour, 22, "the recent evening pattern wins");
+  assert.equal(w.n, 8);
 });
 
 test("weekly recap counts the last 7 days against the 7 before", () => {
