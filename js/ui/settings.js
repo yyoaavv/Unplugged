@@ -246,7 +246,7 @@
     arch.forEach(function (it) {
       var r = mk("div", "mrw"),
         g = mk("span", "mb");
-      r.appendChild(mk("span", "mn", it.name));
+      r.appendChild(ui.nameEl("span", "mn", it.name));
       g.appendChild(
         ui.btn("Restore", "ghost sm", function () {
           it.archived = false;

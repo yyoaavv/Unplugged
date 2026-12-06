@@ -34,6 +34,7 @@
       s = S.streak(it.log, app.today),
       multi = app.items().length > 1;
     $("dName").textContent = it.name;
+    ui.markName($("dName"), it.name);
     $("tcBig").dataset.id = it.id;
     $("tcSmall").dataset.id = it.id;
     $("tcSince").textContent =
@@ -480,7 +481,11 @@
   $("svTime").addEventListener("change", function (e) {
     if (!ctx) return;
     if (!M.setSlipTime(ctx.it, ctx.k, e.target.value, Date.now())) {
-      ui.toast("That time hasn't happened yet.");
+      ui.toast(
+        e.target.value
+          ? "That time hasn't happened yet."
+          : "A slip today needs a time, so the timer knows where to restart."
+      );
       e.target.value = ctx.it.slipAt[ctx.k] || "";
       return;
     }

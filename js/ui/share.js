@@ -182,7 +182,7 @@
       c30 = 0,
       s30 = 0,
       k = asOf;
-    if (name) b.appendChild(mk("h2", "sh-name", name));
+    if (name) b.appendChild(ui.nameEl("h2", "sh-name", name));
     var list = [
       [Sm.cur, "day streak"],
       [Sm.best, "best streak"],

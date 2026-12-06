@@ -93,7 +93,11 @@
     "celebrate",
     "remind",
     "themed",
-    "money"
+    "money",
+    "lang",
+    "risk",
+    "autoBackup",
+    "recapOn"
   ];
 
   /* full backup for "Move to a new phone" (never the PIN) */

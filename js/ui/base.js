@@ -56,8 +56,16 @@
   app.onSave = function (fn) {
     saveHooks.push(fn);
   };
+  /* If the browser refuses to save (storage full or blocked), say so once a
+     minute at most: losing data quietly is the worst thing this app could do. */
+  var saveWarnAt = 0;
   app.save = function () {
-    UP.store.save(app.data);
+    if (!UP.store.save(app.data) && Date.now() - saveWarnAt > 60000) {
+      saveWarnAt = Date.now();
+      setTimeout(function () {
+        toast("Your last change couldn't be saved on this device. Export a backup from Settings now.");
+      }, 0);
+    }
     saveHooks.forEach(function (f) {
       try {
         f();
@@ -86,7 +94,7 @@
     var snap = M.clone(it);
     fn();
     app.changed(it);
-    toast(msg, {
+    toast(typeof msg === "function" ? msg() : msg, {
       action: "Undo",
       fn: function () {
         Object.keys(it).forEach(function (k) {
@@ -156,6 +164,21 @@
     if (cls) e.className = cls;
     if (txt != null) e.textContent = txt;
     return e;
+  }
+  /* An addiction's name. Built-in names ("Smoking or vaping") are translated
+     like the rest of the app; a name the person typed is left exactly as written. */
+  function presetName(n) {
+    return C.FOCUS.some(function (f) {
+      return f.name === n || f.label === n;
+    });
+  }
+  function markName(el, n) {
+    if (presetName(n)) el.removeAttribute("data-notr");
+    else el.setAttribute("data-notr", "");
+    return el;
+  }
+  function nameEl(tag, cls, n) {
+    return markName(mk(tag, cls, n), n);
   }
   function svg(paths, cls) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + paths + "</svg>";
@@ -513,6 +536,8 @@
   }
 
   UP.ui = {
+    markName: markName,
+    nameEl: nameEl,
     $: $,
     mk: mk,
     svg: svg,

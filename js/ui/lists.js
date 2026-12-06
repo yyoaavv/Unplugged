@@ -205,7 +205,7 @@
       c.setAttribute("aria-label", it.name + ", open");
       c.dataset.id = it.id;
       c.style.setProperty("--i", i);
-      c.appendChild(mk("div", "an", it.name));
+      c.appendChild(ui.nameEl("div", "an", it.name));
       c.appendChild(live("tbig", "big", it));
       c.appendChild(live("tsmall", "small", it));
       var sv = ui.savedText(it, S.streak(it.log, app.today).total);
@@ -351,7 +351,7 @@
         h = mk("div", "trh"),
         v = it.log[app.today];
       s0.style.setProperty("--i", i);
-      h.appendChild(mk("h2", null, it.name));
+      h.appendChild(ui.nameEl("h2", null, it.name));
       h.appendChild(mk("span", "pill" + (v === "clean" ? " ok" : v === "slip" ? " sl" : ""), statusOf(it)));
       s0.appendChild(h);
       var line = mk("div", "tline");
@@ -412,7 +412,7 @@
       c.tabIndex = 0;
       c.setAttribute("role", "button");
       c.setAttribute("aria-label", it.name + ", open stats");
-      c.appendChild(mk("div", "an", it.name));
+      c.appendChild(ui.nameEl("div", "an", it.name));
       c.appendChild(
         ui.tilesEl([
           [days, "days since last slip"],
@@ -558,17 +558,28 @@
                 }
               : null;
             if (edit) {
-              it.name = name;
-              if (cost) it.cost = cost;
-              var msg = "Saved.";
-              if (dt.value !== toLocalInput(it.start)) {
-                var res = M.setStart(it, ms, now);
-                if (res.cleared)
-                  msg = "Saved. Cleared " + ui.plural(res.cleared, "clean day") + " from before the new start.";
-              }
+              var msg = "Saved.",
+                newStart = dt.value !== toLocalInput(it.start);
+              var applyEdit = function () {
+                it.name = name;
+                if (cost) it.cost = cost;
+                if (newStart) {
+                  var res = M.setStart(it, ms, now);
+                  if (res.slips)
+                    msg =
+                      "Saved. Cleared " + ui.plural(res.cleared + res.slips, "logged day") + " from before the new start.";
+                  else if (res.cleared)
+                    msg = "Saved. Cleared " + ui.plural(res.cleared, "clean day") + " from before the new start.";
+                }
+              };
               ui.closeX();
-              app.changed(it);
-              ui.toast(msg);
+              /* moving the start can clear days, so offer Undo for it */
+              if (newStart) app.undoable(it, function () { return msg; }, applyEdit);
+              else {
+                applyEdit();
+                app.changed(it);
+                ui.toast(msg);
+              }
             } else {
               var n = M.freshItem(name, type, ms, now);
               if (cost) n.cost = cost;

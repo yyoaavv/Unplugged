@@ -281,12 +281,19 @@
   /* The timer runs from the start, or from the last slip if that is later.
      A slip with a time restarts the timer at that time; one without a time
      (an older past day) restarts it at the next midnight. */
+  /* A slip today always needs a time, or the timer would have nowhere to restart.
+     Give one logged without a time the current time. Only the functions that
+     log days call this; recomputeSince just reads. */
+  function stampToday(it, now) {
+    var k = today(now);
+    if (it.log[k] === "slip" && !it.slipAt[k]) it.slipAt[k] = D.hhmm(now);
+  }
+
   function recomputeSince(it, now) {
     now = now || Date.now();
     var s = +it.start > 0 ? +it.start : now,
       L = lastSlip(it);
     if (L) {
-      if (L === today(now) && !it.slipAt[L]) it.slipAt[L] = D.hhmm(now);
       var base = it.slipAt[L] ? D.atTime(L, it.slipAt[L]) : D.atTime(D.addDays(L, 1), "00:00");
       s = Math.max(s, Math.min(base, now));
     }
@@ -392,6 +399,7 @@
       it.filledTo = L ? L : D.addDays(D.keyOf(it.start), -1);
     }
     catchUp(it, now);
+    stampToday(it, now);
     recomputeSince(it, now);
     return it;
   }
@@ -411,11 +419,15 @@
     recomputeSince(it, now);
   }
 
-  /* Set or clear the time of a slip. Returns false if it's in the future. */
+  /* Set or clear the time of a slip. Returns false if it's in the future, or if
+     it would clear the time of a slip today (that one always needs a time). */
   function setSlipTime(it, k, t, now) {
     now = now || Date.now();
     if (it.log[k] !== "slip") return false;
-    if (!t) delete it.slipAt[k];
+    if (!t) {
+      if (k === today(now)) return false;
+      delete it.slipAt[k];
+    }
     else {
       if (!D.isTime(t) || D.atTime(k, t) > now) return false;
       it.slipAt[k] = t;
@@ -446,16 +458,19 @@
       else it.log[k] = val;
     });
     prune(it);
+    stampToday(it, now || Date.now());
     recomputeSince(it, now);
   }
 
-  /* Change the start. Earlier: the new days count as clean. Later: clean days
-     before the new start are cleared, since they weren't part of it. */
+  /* Change the start. Earlier: the new days count as clean. Later: days logged
+     before the new start (clean or slipped) are cleared, since they weren't part
+     of it. `cleared` counts clean days, `slips` counts slip days removed. */
   function setStart(it, ms, now) {
     now = now || Date.now();
     var oldK = D.keyOf(it.start),
       newK = D.keyOf(ms),
       cleared = 0,
+      slips = 0,
       filled = 0,
       t = today(now);
     it.start = ms;
@@ -467,15 +482,15 @@
         }
     } else if (newK > oldK) {
       Object.keys(it.log).forEach(function (k) {
-        if (k < newK && it.log[k] === "clean") {
-          delete it.log[k];
-          cleared++;
-        }
+        if (k >= newK) return;
+        if (it.log[k] === "clean") cleared++;
+        else if (it.log[k] === "slip") slips++;
+        delete it.log[k];
       });
     }
     prune(it);
     recomputeSince(it, now);
-    return { cleared: cleared, filled: filled };
+    return { cleared: cleared, slips: slips, filled: filled };
   }
 
   /* ---------- Urges ---------- */

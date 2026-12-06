@@ -265,7 +265,7 @@
                 })
               );
           }
-          line.appendChild(mk("span", "pill sl", it.name));
+          line.appendChild(ui.nameEl("span", "pill sl", it.name));
           line.appendChild(mk("span", "lbl", parts.join(" · ")));
           e.appendChild(line);
           if (r && r.d) e.appendChild(mk("p", "jrec", "Next time: " + r.d));

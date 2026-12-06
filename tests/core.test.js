@@ -110,17 +110,35 @@ test("a slip on a past day without a time restarts the timer at the next midnigh
   assert.equal(M.setSlipTime(it, "2026-06-10", "19:00", now), false, "not in the future");
 });
 
-test("moving the start later clears clean days before it; earlier fills them in", () => {
+test("a slip today keeps its time: clearing it is refused instead of moving the timer to now", () => {
+  const now = at("2026-06-10", "15:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.setLog(it, "2026-06-10", "slip", "09:00", now);
+  assert.equal(M.setSlipTime(it, "2026-06-10", "", now), false);
+  assert.equal(it.slipAt["2026-06-10"], "09:00");
+  assert.equal(it.since, D.atTime("2026-06-10", "09:00"));
+  /* recomputing never invents a time on its own */
+  delete it.slipAt["2026-06-10"];
+  M.recomputeSince(it, now);
+  assert.equal(it.slipAt["2026-06-10"], undefined);
+  /* but loading data with an untimed slip today still gives it one, once */
+  const back = M.normalizeItem(JSON.parse(JSON.stringify(it)), now);
+  assert.equal(back.slipAt["2026-06-10"], "15:00");
+});
+
+test("moving the start later clears every logged day before it; earlier fills them in", () => {
   const now = at("2026-06-20");
   const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
   M.setLog(it, "2026-06-03", "slip", null, now);
   let r = M.setStart(it, at("2026-06-10"), now);
   assert.equal(r.cleared, 8); /* the 1st to the 9th except the slip on the 3rd */
+  assert.equal(r.slips, 1, "the slip before the new start goes too");
   assert.equal(it.log["2026-06-05"], undefined);
-  assert.equal(it.log["2026-06-03"], "slip");
+  assert.equal(it.log["2026-06-03"], undefined);
+  assert.equal(it.slipAt["2026-06-03"], undefined);
   assert.equal(S.analyze(it, "2026-06-20").clean, 10);
   r = M.setStart(it, at("2026-05-28"), now);
-  assert.equal(r.filled, 12); /* 28th to the 9th, minus the slip on the 3rd */
+  assert.equal(r.filled, 13); /* the 28th to the 9th */
   assert.equal(it.log["2026-05-28"], "clean");
 });
 
@@ -224,7 +242,7 @@ test("share and transfer links round-trip", async () => {
   const pl = P.packLog(it.log);
   assert.deepEqual(P.unpackLog(pl.s, pl.l), it.log);
   const data = {
-    s: M.normalizeSettings({ mode: "dark" }),
+    s: M.normalizeSettings({ mode: "dark", lang: "he", risk: true, autoBackup: false, recapOn: false }),
     items: [it],
     sel: it.id,
     notes: { "2026-06-09": { m: 4, t: "ok" } },
@@ -238,6 +256,10 @@ test("share and transfer links round-trip", async () => {
   );
   assert.deepEqual(d2.items[0].log, it.log);
   assert.equal(d2.items[0].slipAt["2026-05-25"], "13:00");
+  assert.equal(d2.s.lang, "he", "language moves with the transfer");
+  assert.equal(d2.s.risk, true);
+  assert.equal(d2.s.autoBackup, false);
+  assert.equal(d2.s.recapOn, false);
   assert.equal(d2.notes["2026-06-09"].t, "ok");
   assert.equal(d2.s.mode, "dark");
   const sh = P.shareObj(data, "2026-06-10");
