@@ -1,8 +1,9 @@
 /* Unplugged service worker: keeps the app working offline.
    Network first: when online you always get the newest version (no need to bump
    anything when you ship), and when offline or on a slow connection the cached
-   copy is used. CACHE only needs changing to clear out files that were removed. */
-var CACHE = "unplugged-v30";
+   copy is used. A page and its files always come from the same place (see
+   below). CACHE only needs changing to clear out files that were removed. */
+var CACHE = "unplugged-v31";
 var CORE = [
   "./",
   "index.html",
@@ -96,39 +97,59 @@ self.addEventListener("activate", function (e) {
   );
 });
 
-function networkFirst(req, fallbackUrl) {
+/* Each open page gets all of its files from one place. If the page itself came
+   from the network, its scripts and styles do too (falling back to the cache only
+   when the network fails), so a slow connection can't mix new and old files. If
+   the page came from the cache, the rest of its files come from the cache as well. */
+var fromCache = new Map();
+function remember(clientId, cached) {
+  if (!clientId) return;
+  fromCache.set(clientId, cached);
+  if (fromCache.size > 50) fromCache.delete(fromCache.keys().next().value);
+}
+
+function fetchAndStore(cache, req) {
+  return fetch(req, { cache: "no-cache" }).then(function (res) {
+    if (res && res.ok) cache.put(req, res.clone());
+    return res;
+  });
+}
+
+/* the page: network first, but after WAIT ms on a slow connection use the cached copy */
+function page(req, clientId) {
   return caches.open(CACHE).then(function (cache) {
-    var net = fetch(req, { cache: "no-cache" }).then(function (res) {
-      if (res && res.ok) cache.put(req, res.clone());
-      return res;
-    });
     var cached = function () {
       return cache.match(req, { ignoreSearch: true }).then(function (hit) {
-        return hit || (fallbackUrl ? cache.match(fallbackUrl) : undefined);
+        return hit || cache.match("index.html");
       });
     };
     return new Promise(function (resolve) {
       var done = false;
-      function finish(r) {
-        if (!done && r) {
-          done = true;
-          resolve(r);
-        }
+      function finish(r, fromC) {
+        if (done || !r) return false;
+        done = true;
+        remember(clientId, fromC);
+        resolve(r);
+        return true;
       }
-      /* slow network: use the cached copy, and let the download finish in the background */
       var t = setTimeout(function () {
-        cached().then(finish);
+        cached().then(function (hit) {
+          finish(hit, true);
+        });
       }, WAIT);
-      net.then(
+      fetchAndStore(cache, req).then(
         function (res) {
           clearTimeout(t);
-          finish(res);
+          if (res.ok) return finish(res, false);
+          /* a server error: the cached copy is better, if there is one */
+          cached().then(function (hit) {
+            if (!finish(hit, true)) finish(res, false);
+          });
         },
         function () {
           clearTimeout(t);
           cached().then(function (hit) {
-            if (hit) finish(hit);
-            else {
+            if (!finish(hit, true) && !done) {
               done = true;
               resolve(Response.error());
             }
@@ -139,10 +160,38 @@ function networkFirst(req, fallbackUrl) {
   });
 }
 
+/* a file the page asks for */
+function file(req, clientId) {
+  return caches.open(CACHE).then(function (cache) {
+    var cached = function () {
+      return cache.match(req, { ignoreSearch: true });
+    };
+    if (fromCache.get(clientId)) {
+      return cached().then(function (hit) {
+        return hit || fetchAndStore(cache, req);
+      });
+    }
+    return fetchAndStore(cache, req).then(
+      function (res) {
+        if (res.ok) return res;
+        return cached().then(function (hit) {
+          return hit || res;
+        });
+      },
+      function () {
+        return cached().then(function (hit) {
+          return hit || Response.error();
+        });
+      }
+    );
+  });
+}
+
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  e.respondWith(networkFirst(req, req.mode === "navigate" ? "index.html" : null));
+  if (req.mode === "navigate") e.respondWith(page(req, e.resultingClientId));
+  else e.respondWith(file(req, e.clientId));
 });
