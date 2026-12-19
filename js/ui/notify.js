@@ -43,8 +43,16 @@
       return !it.log[app.today];
     });
   }
+  /* names only when the person chose to show them (Settings > Privacy on your lock screen) */
+  function names() {
+    return !!app.data.s.showNames;
+  }
+  function waiting(n) {
+    return T(n === 1 ? "You have 1 check-in waiting." : "You have " + n + " check-ins waiting.");
+  }
   function bodyFor(list) {
     if (list.length <= 1) return T("Time for today's check-in. How did it go?");
+    if (!names()) return waiting(list.length);
     return T(
       "Not logged yet: " +
         list
@@ -116,19 +124,45 @@
   function registerTypes(n) {
     if (typesReady) return Promise.resolve();
     typesReady = true;
-    return Promise.resolve(
-      n.registerActionTypes({
-        types: [
-          {
-            id: "checkin",
-            actions: [
-              { id: "clean", title: T("I stayed clean") },
-              { id: "slip", title: T("I slipped") }
-            ]
-          }
-        ]
-      })
-    ).catch(function () {});
+    /* Two channels: names hidden on a secure lock screen (private), or shown.
+       Android fixes a channel's lock-screen setting once it's made, so each
+       setting gets its own channel. */
+    var ch = [
+      { id: "up_private", name: T("Reminders"), importance: 4, visibility: 0 },
+      { id: "up_public", name: T("Reminders (with names)"), importance: 4, visibility: 1 }
+    ];
+    return Promise.all(
+      ch
+        .map(function (c) {
+          return n.createChannel ? Promise.resolve(n.createChannel(c)).catch(function () {}) : null;
+        })
+        .concat([
+          Promise.resolve(
+            n.registerActionTypes({
+              types: [
+                {
+                  id: "checkin",
+                  actions: [
+                    { id: "clean", title: T("I stayed clean") },
+                    { id: "slip", title: T("I slipped") }
+                  ]
+                },
+                /* the private wording, for a lock screen */
+                {
+                  id: "checkinP",
+                  actions: [
+                    { id: "clean", title: T("Good day") },
+                    { id: "slip", title: T("Hard day") }
+                  ]
+                }
+              ]
+            })
+          ).catch(function () {})
+        ])
+    );
+  }
+  function channel() {
+    return names() ? "up_public" : "up_private";
   }
   function schedule() {
     var n = LN();
@@ -170,8 +204,10 @@
               if (at <= now + 30000 || (w.dow !== null && D.parse(day).getDay() !== w.dow)) continue;
               list.push({
                 id: RISK_ID + d * MAX_ITEMS + idx,
-                title: items.length > 1 ? it.name : "Unplugged",
-                body: T("Urges often hit around this time. Your reasons and plans are one tap away."),
+                title: items.length > 1 && names() ? it.name : "Unplugged",
+                body: names()
+                  ? T("Urges often hit around this time. Your reasons and plans are one tap away.")
+                  : T("A heads-up from Unplugged. Your plan is one tap away."),
                 schedule: { at: new Date(at), allowWhileIdle: true },
                 autoCancel: true,
                 extra: { help: true, item: it.id },
@@ -205,18 +241,32 @@
           var pend = items.filter(function (it) {
             return !it.log[day];
           });
+          /* private, with several addictions: one reminder saying how many are
+             waiting, which opens the Today tab */
+          if (!names() && pend.length > 1) {
+            list.push({
+              id: BASE_ID + d * MAX_ITEMS,
+              title: "Unplugged",
+              body: waiting(pend.length),
+              schedule: { at: new Date(at), allowWhileIdle: true },
+              autoCancel: true,
+              extra: { day: day },
+              group: "checkin"
+            });
+            continue;
+          }
           pend.forEach(function (it) {
             i = items.indexOf(it);
             list.push({
               id: BASE_ID + d * MAX_ITEMS + i,
-              title: items.length > 1 ? it.name : "Unplugged",
+              title: items.length > 1 && names() ? it.name : "Unplugged",
               body:
                 items.length > 1
                   ? T("How did today go? Tap a button to check in.")
                   : T("Time for today's check-in. How did it go?"),
               schedule: { at: new Date(at), allowWhileIdle: true },
               autoCancel: true,
-              actionTypeId: "checkin",
+              actionTypeId: names() ? "checkin" : "checkinP",
               extra: { item: it.id, day: day },
               group: "checkin"
             });
@@ -242,6 +292,10 @@
           return a.schedule.at - b.schedule.at;
         });
         list = list.slice(0, MAX_PENDING);
+        var chId = channel();
+        list.forEach(function (x) {
+          x.channelId = chId;
+        });
         return list.length
           ? n.schedule({ notifications: list }).then(function () {
               return true;
@@ -324,7 +378,19 @@
       ? "Reminders arrive even when the app is closed, one for each addiction you haven't logged, with buttons to check in right from the notification."
       : "In the browser, reminders only show while Unplugged is open. The Android app can remind you in the background.";
     checkExact();
+    document.querySelectorAll("#namesSeg button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String((b.dataset.on === "1") === !!app.data.s.showNames));
+    });
   }
+  document.querySelectorAll("#namesSeg button").forEach(function (b) {
+    b.onclick = function () {
+      app.data.s.showNames = b.dataset.on === "1";
+      app.save();
+      app.render();
+      schedule();
+      if (UP.widget) UP.widget.push();
+    };
+  });
   /* Android 12+: without the exact alarm permission, reminders can arrive late.
      Android 14 turns it off for new installs, so offer to open the setting. */
   var exactState = "";

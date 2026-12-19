@@ -24,14 +24,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Capacitor 9 needs Node 24 and Java 21
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Install dependencies (exact versions from package-lock.json)
         run: npm ci
@@ -122,7 +123,8 @@ jobs:
       # The release is updated in place rather than deleted and recreated, so the
       # download link keeps working while it publishes.
       - name: Publish as the latest release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        # only from main: a build started by hand on another branch is just a test
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: "Unplugged ${{ env.VERSION_NAME }}"

@@ -33,7 +33,8 @@
     "autoBackup",
     "lastAuto",
     "recapSeen",
-    "recapOn"
+    "recapOn",
+    "showNames"
   ];
   var ITEM_KEYS = [
     "log",
@@ -174,6 +175,8 @@
     o.risk = !!s.risk;
     o.autoBackup = s.autoBackup !== false;
     o.recapOn = s.recapOn !== false;
+    /* names in notifications and on the widget: off unless the person turns it on */
+    o.showNames = s.showNames === true;
     o.recapSeen = D.isKey(s.recapSeen) ? s.recapSeen : "";
     return o;
   }

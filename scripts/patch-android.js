@@ -84,7 +84,10 @@ const T = {
     "days",
     "Logged clean ✓",
     "Slip logged ✓",
-    "Open Unplugged to set up your widget"
+    "Open Unplugged to set up your widget",
+    "Good day",
+    "Hard day",
+    "Logged ✓"
   ],
   he: [
     "עזרה עכשיו",
@@ -95,7 +98,10 @@ const T = {
     "ימים",
     "נרשם: נקי ✓",
     "נרשמה נפילה ✓",
-    "פתחו את Unplugged כדי להגדיר את הווידג׳ט"
+    "פתחו את Unplugged כדי להגדיר את הווידג׳ט",
+    "יום טוב",
+    "יום קשה",
+    "נרשם ✓"
   ],
   es: [
     "Ayuda ya",
@@ -106,7 +112,10 @@ const T = {
     "días",
     "Registrado: limpio ✓",
     "Recaída registrada ✓",
-    "Abre Unplugged para configurar el widget"
+    "Abre Unplugged para configurar el widget",
+    "Buen día",
+    "Día difícil",
+    "Registrado ✓"
   ],
   zh: [
     "现在求助",
@@ -117,7 +126,10 @@ const T = {
     "天",
     "已记录：坚持 ✓",
     "已记录失误 ✓",
-    "打开 Unplugged 完成小组件设置"
+    "打开 Unplugged 完成小组件设置",
+    "顺利的一天",
+    "艰难的一天",
+    "已记录 ✓"
   ],
   hi: [
     "अभी मदद",
@@ -128,7 +140,10 @@ const T = {
     "दिन",
     "साफ़ दर्ज ✓",
     "फिसलना दर्ज ✓",
-    "विजेट सेट करने के लिए Unplugged खोलें"
+    "विजेट सेट करने के लिए Unplugged खोलें",
+    "अच्छा दिन",
+    "मुश्किल दिन",
+    "दर्ज ✓"
   ],
   ar: [
     "مساعدة الآن",
@@ -139,7 +154,10 @@ const T = {
     "يوم",
     "سُجّل: نظيف ✓",
     "سُجّلت انتكاسة ✓",
-    "افتح Unplugged لإعداد الأداة"
+    "افتح Unplugged لإعداد الأداة",
+    "يوم جيد",
+    "يوم صعب",
+    "سُجّل ✓"
   ],
   fr: [
     "Aide",
@@ -150,7 +168,10 @@ const T = {
     "jours",
     "Enregistré : propre ✓",
     "Rechute enregistrée ✓",
-    "Ouvrez Unplugged pour configurer le widget"
+    "Ouvrez Unplugged pour configurer le widget",
+    "Bonne journée",
+    "Journée difficile",
+    "Enregistré ✓"
   ],
   pt: [
     "Ajuda agora",
@@ -161,7 +182,10 @@ const T = {
     "dias",
     "Registrado: limpo ✓",
     "Recaída registrada ✓",
-    "Abra o Unplugged para configurar o widget"
+    "Abra o Unplugged para configurar o widget",
+    "Dia bom",
+    "Dia difícil",
+    "Registrado ✓"
   ],
   ru: [
     "Помощь",
@@ -172,7 +196,10 @@ const T = {
     "дн.",
     "Записано: чисто ✓",
     "Срыв записан ✓",
-    "Откройте Unplugged, чтобы настроить виджет"
+    "Откройте Unplugged, чтобы настроить виджет",
+    "Хороший день",
+    "Трудный день",
+    "Записано ✓"
   ],
   bn: [
     "এখনই সাহায্য",
@@ -183,7 +210,10 @@ const T = {
     "দিন",
     "নথিভুক্ত: পরিষ্কার ✓",
     "পদস্খলন নথিভুক্ত ✓",
-    "উইজেট সেট করতে Unplugged খুলুন"
+    "উইজেট সেট করতে Unplugged খুলুন",
+    "ভালো দিন",
+    "কঠিন দিন",
+    "নথিভুক্ত ✓"
   ]
 };
 const NAMES = [
@@ -195,7 +225,10 @@ const NAMES = [
   "widget_days",
   "widget_done_clean",
   "widget_done_slip",
-  "widget_open"
+  "widget_open",
+  "widget_good",
+  "widget_hard",
+  "widget_done"
 ];
 const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "\\'").replace(/"/g, '\\"');
 function writeStrings(folder, list) {
@@ -280,10 +313,12 @@ import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 
 /* Home-screen widget. Reads the summary the web app saves with the Capacitor
    Preferences plugin, and records Clean / Slipped taps in a pending list that
@@ -302,9 +337,14 @@ public class UnpluggedWidget extends AppWidgetProvider {
         super.onReceive(c, i);
         if (i != null && ACTION.equals(i.getAction())) {
             log(c, i.getStringExtra("s"));
-            AppWidgetManager m = AppWidgetManager.getInstance(c);
-            for (int id : m.getAppWidgetIds(new ComponentName(c, UnpluggedWidget.class))) draw(c, m, id);
+            refreshAll(c);
         }
+    }
+
+    /* redraw every widget now: called by the app after it saves, and when it's left */
+    static void refreshAll(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        for (int id : m.getAppWidgetIds(new ComponentName(c, UnpluggedWidget.class))) draw(c, m, id);
     }
 
     static String today() {
@@ -367,9 +407,12 @@ public class UnpluggedWidget extends AppWidgetProvider {
                 if (!day.equals(root.optString("day"))) it.put("today", "");
                 long since = it.optLong("since", System.currentTimeMillis());
                 long now = System.currentTimeMillis();
-                TimeZone tz = TimeZone.getDefault();
-                long days = Math.max(0, ((now + tz.getOffset(now)) - (since + tz.getOffset(since))) / 86400000L);
-                v.setTextViewText(R.id.widget_name, it.optString("name"));
+                /* whole days on the clock, the same count the app shows */
+                ZoneId zone = ZoneId.systemDefault();
+                long days = Math.max(0, ChronoUnit.DAYS.between(Instant.ofEpochMilli(Math.min(since, now)).atZone(zone), Instant.ofEpochMilli(now).atZone(zone)));
+                /* names only if the person chose to show them in the app */
+                boolean named = root.optInt("names", 0) == 1 && !it.optString("name").isEmpty();
+                v.setTextViewText(R.id.widget_name, named ? it.optString("name") : "Unplugged");
                 v.setTextViewText(R.id.widget_num, String.valueOf(days));
                 v.setTextViewText(R.id.widget_lbl, c.getString(R.string.widget_days));
                 String state = it.optString("today", "");
@@ -385,14 +428,14 @@ public class UnpluggedWidget extends AppWidgetProvider {
                 if (doneKind.isEmpty()) {
                     v.setViewVisibility(R.id.widget_btns, View.VISIBLE);
                     v.setViewVisibility(R.id.widget_done, View.GONE);
-                    v.setTextViewText(R.id.widget_clean, c.getString(R.string.widget_clean));
-                    v.setTextViewText(R.id.widget_slip, c.getString(R.string.widget_slip));
+                    v.setTextViewText(R.id.widget_clean, c.getString(named ? R.string.widget_clean : R.string.widget_good));
+                    v.setTextViewText(R.id.widget_slip, c.getString(named ? R.string.widget_slip : R.string.widget_hard));
                     v.setOnClickPendingIntent(R.id.widget_clean, action(c, "clean", 1));
                     v.setOnClickPendingIntent(R.id.widget_slip, action(c, "slip", 2));
                 } else {
                     v.setViewVisibility(R.id.widget_btns, View.GONE);
                     v.setViewVisibility(R.id.widget_done, View.VISIBLE);
-                    v.setTextViewText(R.id.widget_done, c.getString("slip".equals(doneKind) ? R.string.widget_done_slip : R.string.widget_done_clean));
+                    v.setTextViewText(R.id.widget_done, c.getString(!named ? R.string.widget_done : "slip".equals(doneKind) ? R.string.widget_done_slip : R.string.widget_done_clean));
                 }
             }
         } catch (Exception ex) {
@@ -411,6 +454,57 @@ public class UnpluggedWidget extends AppWidgetProvider {
 }
 `
 );
+/* a small plugin so the app can ask for a redraw right after it saves */
+fs.writeFileSync(
+  path.join(javaDir, "WidgetBridge.java"),
+  `package ${pkg};
+
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "WidgetBridge")
+public class WidgetBridge extends Plugin {
+    @PluginMethod
+    public void refresh(PluginCall call) {
+        try {
+            UnpluggedWidget.refreshAll(getContext());
+        } catch (Exception ex) { /* no widget on the home screen */ }
+        call.resolve();
+    }
+}
+`
+);
+/* the main activity: register that plugin, and redraw the widget when the app is left */
+fs.writeFileSync(
+  path.join(javaDir, "MainActivity.java"),
+  `package ${pkg};
+
+import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(WidgetBridge.class);
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        try {
+            UnpluggedWidget.refreshAll(this);
+        } catch (Exception ex) { /* ignore */ }
+    }
+}
+`
+);
+
 /* register the widget in the manifest */
 let mf = fs.readFileSync(manifestPath, "utf8");
 if (!mf.includes("UnpluggedWidget")) {

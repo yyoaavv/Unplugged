@@ -97,7 +97,8 @@
     "lang",
     "risk",
     "autoBackup",
-    "recapOn"
+    "recapOn",
+    "showNames"
   ];
 
   /* full backup for "Move to a new phone" (never the PIN) */
