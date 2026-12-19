@@ -398,3 +398,162 @@ test("weekly recap counts the last 7 days against the 7 before", () => {
   assert.equal(w.days.length, 7);
   assert.equal(w.days[6], "2026-05-20");
 });
+
+test("slip patterns: weekday, mood and early-streak links, only when clear", () => {
+  const now = at("2026-07-31", "20:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.catchUp(it, now);
+  const notes = {};
+  /* not enough yet: two slips */
+  M.setLog(it, "2026-06-07", "slip", "21:00", now);
+  M.setLog(it, "2026-06-14", "slip", "21:00", now);
+  assert.equal(S.slipPatterns(it, notes, "2026-07-31").ready, false);
+  /* slips on Sundays (7th, 14th, 21st, 28th of June; 5th, 12th of July), low mood the day before */
+  ["2026-06-21", "2026-06-28", "2026-07-05", "2026-07-12"].forEach((k) => M.setLog(it, k, "slip", "21:00", now));
+  ["2026-06-06", "2026-06-13", "2026-06-20", "2026-06-27", "2026-07-04", "2026-07-11"].forEach((k) =>
+    M.setNote(notes, k, 2)
+  );
+  ["2026-06-10", "2026-06-17", "2026-06-24", "2026-07-01", "2026-07-08"].forEach((k) => M.setNote(notes, k, 4));
+  const P = S.slipPatterns(it, notes, "2026-07-31");
+  assert.ok(P.ready);
+  const ids = P.list.map((x) => x.id);
+  assert.ok(ids.includes("dow"), "Sunday stands out");
+  assert.match(P.list.find((x) => x.id === "dow").text, /^Sunday is your hardest day: you slipped on \d+% of them/);
+  assert.ok(ids.includes("moodBefore"), "low mood the day before goes with slips");
+  assert.ok(!ids.includes("chain"), "slips weren't back to back");
+  assert.ok(P.list.length <= 4);
+  /* evenly spread slips with no mood: no weekday or mood link, but the
+     person was always clean the day after a slip */
+  const it2 = M.normalizeItem(M.freshItem("Y", "general", at("2026-06-01"), now), now);
+  M.catchUp(it2, now);
+  ["2026-06-03", "2026-06-11", "2026-06-19", "2026-06-27", "2026-07-06", "2026-07-14", "2026-07-22"].forEach((k) =>
+    M.setLog(it2, k, "slip", "12:00", now)
+  );
+  assert.deepEqual(
+    S.slipPatterns(it2, {}, "2026-07-31").list.map((x) => x.id),
+    ["bounce"]
+  );
+});
+
+test("cut down: counts within the limit are clean days, over it a slip, and the limit tapers", () => {
+  const now = at("2026-06-10", "18:00");
+  const it = M.normalizeItem(M.freshItem("Smoking", "nicotine", at("2026-06-01"), now), now);
+  M.setCut(it, { limit: 5, every: 7, floor: 2 }, now);
+  assert.equal(it.cut.from, "2026-06-10");
+  assert.equal(M.limitOn(it, "2026-06-10"), 5);
+  assert.equal(M.limitOn(it, "2026-06-16"), 5);
+  assert.equal(M.limitOn(it, "2026-06-17"), 4, "one lower after 7 days");
+  assert.equal(M.limitOn(it, "2026-07-30"), 2, "never below the floor");
+  assert.deepEqual(M.nextDrop(it, "2026-06-12"), { day: "2026-06-17", limit: 4 });
+
+  M.setCount(it, "2026-06-10", 3, at("2026-06-10", "12:00"));
+  assert.equal(it.log["2026-06-10"], "clean");
+  assert.equal(M.countOn(it, "2026-06-10"), 3);
+  M.setCount(it, "2026-06-10", 6, at("2026-06-10", "17:30"));
+  assert.equal(it.log["2026-06-10"], "slip", "over the limit");
+  assert.equal(it.slipAt["2026-06-10"], "17:30");
+  assert.equal(it.since, at("2026-06-10", "17:30"));
+  M.setCount(it, "2026-06-10", 5, now);
+  assert.equal(it.log["2026-06-10"], "clean", "back within the limit");
+  assert.equal(it.slipAt["2026-06-10"], undefined);
+
+  /* a day counted under an older limit keeps it */
+  M.setCount(it, "2026-06-09", 5, now);
+  M.setCut(it, { limit: 3, every: 0, floor: 0 }, now);
+  assert.equal(M.limitOn(it, "2026-06-09"), 5);
+  assert.equal(it.log["2026-06-09"], "clean");
+  assert.equal(it.log["2026-06-10"], "slip", "today follows the new, lower limit");
+
+  /* survives a save and load; clearing a day drops its count */
+  const back = M.normalizeItem(JSON.parse(JSON.stringify(it)), now);
+  assert.deepEqual(back.cut, it.cut);
+  assert.equal(M.countOn(back, "2026-06-10"), 5);
+  M.setLog(back, "2026-06-10", null, null, now);
+  assert.equal(M.countOn(back, "2026-06-10"), 0);
+  /* back to quitting */
+  M.setCut(back, null, now);
+  assert.equal(back.cut, null);
+  assert.equal(M.limitOn(back, "2026-06-10"), null);
+});
+
+const CH = require("../js/core/challenges.js");
+
+test("challenges: progress from what's logged, finishing, deadlines", () => {
+  const now = at("2026-06-20", "20:00");
+  const it = M.normalizeItem(M.freshItem("X", "general", at("2026-06-01"), now), now);
+  M.catchUp(it, now);
+  const data = { items: [it], notes: {}, pledges: {}, ch: CH.normalize({}) };
+  const def7 = CH.find(data.ch, "clean7");
+  const j = CH.join(data.ch, def7, it.id, "2026-06-15");
+  /* days before joining don't count; today counts once logged */
+  assert.equal(CH.progress(j, def7, data, "2026-06-20").n, 5, "15th to 19th");
+  M.setLog(it, "2026-06-20", "clean", null, now);
+  assert.equal(CH.progress(j, def7, data, "2026-06-20").n, 6);
+  M.setLog(it, "2026-06-20", "slip", "19:00", now);
+  assert.equal(CH.progress(j, def7, data, "2026-06-20").n, 0, "a slip restarts the count");
+  M.setLog(it, "2026-06-20", "clean", null, now);
+  assert.equal(CH.settle(data.ch, data, "2026-06-21").length, 0, "the 21st isn't logged yet");
+  M.setLog(it, "2026-06-21", "clean", null, at("2026-06-21", "21:00"));
+  assert.equal(CH.settle(data.ch, data, "2026-06-21").length, 1, "the 15th to the 21st makes 7");
+  assert.equal(j.done, "2026-06-21");
+  assert.ok(
+    CH.available(data.ch, "2026-06-21").some((d) => d.id === "clean7"),
+    "a finished challenge can be joined again"
+  );
+
+  /* urges within a window */
+  const du = CH.find(data.ch, "urges10");
+  const ju = CH.join(data.ch, du, "", "2026-06-01");
+  for (let i = 0; i < 4; i++) M.addUrge(it, at("2026-06-05", "10:00"));
+  M.addUrge(it, at("2026-06-16", "10:00")); /* after the 14-day window */
+  const pu = CH.progress(ju, du, data, "2026-06-20");
+  assert.equal(pu.n, 4);
+  assert.equal(pu.ended, true);
+  assert.equal(pu.deadline, "2026-06-14");
+});
+
+test("challenges: the website list is checked field by field", () => {
+  const list = CH.readFeed({
+    v: 1,
+    challenges: [
+      {
+        id: "jan",
+        kind: "clean",
+        target: 21,
+        title: "Fresh start",
+        desc: "x",
+        starts: "2026-12-26",
+        ends: "2027-01-31"
+      },
+      { id: "BAD ID", kind: "clean", target: 5, title: "No" },
+      { id: "nokind", kind: "hack", target: 5, title: "No" },
+      { id: "zero", kind: "urges", target: 0, title: "No" },
+      { id: "jan", kind: "clean", target: 3, title: "Duplicate" },
+      { id: "tr", kind: "journal", target: 3, days: 7, title: "T", tr: { he: { title: "ט" }, xx1: { title: "no" } } }
+    ]
+  });
+  assert.deepEqual(
+    list.map((d) => d.id),
+    ["f_jan", "f_tr"]
+  );
+  assert.deepEqual(Object.keys(list[1].tr), ["he"]);
+  assert.deepEqual(CH.readFeed({ v: 2, challenges: [] }), []);
+  const ch = CH.normalize({ feed: { at: 5, list } });
+  assert.equal(ch.feed.list.length, 2, "a saved list survives a reload");
+  assert.equal(
+    CH.available(ch, "2026-12-20").some((d) => d.id === "f_jan"),
+    false,
+    "not before it starts"
+  );
+  assert.equal(
+    CH.available(ch, "2027-01-02").some((d) => d.id === "f_jan"),
+    true
+  );
+  /* joined website challenges keep a copy, so they still work if the list changes */
+  const j = CH.join(ch, list[0], "abc", "2027-01-02");
+  const back = CH.normalize(JSON.parse(JSON.stringify({ joined: ch.joined })));
+  assert.equal(CH.find(back, j.id).title, "Fresh start");
+  /* and they travel with backups */
+  const d = ST.fromStored({ items: [], ch: { joined: ch.joined } });
+  assert.equal(d.ch.joined[0].id, "f_jan");
+});

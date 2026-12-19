@@ -194,7 +194,7 @@
           ui.btn("Import and replace", "clean", function () {
             app.adopt(
               UP.store.fromStored(
-                Object.assign({}, t.s, { items: t.items, notes: t.notes, pledges: t.pledges, sel: t.sel })
+                Object.assign({}, t.s, { items: t.items, notes: t.notes, pledges: t.pledges, sel: t.sel, ch: t.ch })
               )
             );
             ui.closeX();

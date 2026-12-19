@@ -61,6 +61,7 @@ function check(ok, msg) {
     await page.goto(url);
     await page.waitForSelector("html.ready");
     check(true, "the app starts");
+    const x = page.locator("#xover");
 
     await page.click("#pAdd");
     await page.locator("#xover .chip", { hasText: "Smoking" }).click();
@@ -87,12 +88,64 @@ function check(ok, msg) {
     });
     check(slipped, "a slip can be logged, with a time");
 
+    /* the recovery timeline shows for smoking, on the addiction's page */
+    await page.click("button[data-tab='progress']:visible");
+    await page.locator("#progList .acard").first().click();
+    await page.waitForSelector("#recSec:not([hidden])");
+    check((await page.locator("#recList li").count()) === 9, "the smoking recovery timeline is shown");
+    if (process.env.SHOTS) {
+      await page.locator("#recSec").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.SHOTS, "recovery.png") });
+    }
+
+    /* switch it to cut down, count past the limit */
+    await page.click("#dEdit");
+    await x.getByRole("button", { name: "Cut down", exact: true }).click();
+    await x.locator(".cutform input").first().fill("2");
+    await x.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector("#cutBox:not([hidden])");
+    check(await page.locator("#recSec").isHidden(), "cut-down mode hides the recovery timeline");
+    for (let i = 0; i < 3; i++) {
+      await page.click("#cutPlus");
+      /* a clean day can bring up a milestone ("Day one"): close it */
+      await page.waitForTimeout(400);
+      const thanks = page.getByRole("button", { name: "Thanks" });
+      if (await thanks.isVisible()) await thanks.click();
+    }
+    const cut = await page.evaluate(() => {
+      const it = JSON.parse(localStorage.getItem("reset-tracker-v1")).items[0];
+      const k = Object.keys(it.counts).sort().pop();
+      return { n: it.counts[k], log: it.log[k], limit: it.cut.limit };
+    });
+    check(cut.n === 3 && cut.limit === 2 && cut.log === "slip", "counting past the daily limit logs a slip");
+    if (process.env.SHOTS) {
+      await page.locator("#cutBox").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.SHOTS, "cut.png") });
+    }
+
+    /* challenges: join one from the Progress tab */
+    await page.click("#dBack");
+    await page.waitForSelector("#chSec:not([hidden])");
+    await page.locator("#chAvail .chmore").click();
+    await page
+      .locator("#chAvail .chcard", { hasText: "Ride out 10 urges" })
+      .getByRole("button", { name: "Join" })
+      .click();
+    await page.waitForSelector("#chActive .chcard");
+    check(
+      await page.evaluate(() => JSON.parse(localStorage.getItem("reset-tracker-v1")).ch.joined[0].id === "urges10"),
+      "a challenge can be joined and is saved"
+    );
+    if (process.env.SHOTS) {
+      await page.locator("#chSec").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.SHOTS, "challenges.png") });
+    }
+
     await page.click("button[data-tab='stats']:visible");
     await page.waitForSelector("#view-allstats:not([hidden])");
     check(await page.locator("#asEmpty").isHidden(), "the stats tab opens and shows the addiction");
 
     await page.click("button[data-tab='settings']:visible");
-    const x = page.locator("#xover");
     await page.click("#export");
     let [dl] = await Promise.all([
       page.waitForEvent("download"),
@@ -167,12 +220,12 @@ function check(ok, msg) {
     );
 
     const blocked = await page.evaluate(() =>
-      fetch("index.html").then(
+      fetch("https://example.com/").then(
         () => false,
         () => true
       )
     );
-    check(blocked, "the Content Security Policy blocks network requests");
+    check(blocked, "the Content Security Policy blocks requests to other sites");
     for (let i = errors.length - 1; i >= 0; i--)
       if (/Refused to connect|connect-src/.test(errors[i])) errors.splice(i, 1);
 

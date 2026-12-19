@@ -266,7 +266,8 @@
                   : T("Time for today's check-in. How did it go?"),
               schedule: { at: new Date(at), allowWhileIdle: true },
               autoCancel: true,
-              actionTypeId: names() ? "checkin" : "checkinP",
+              /* cut-down addictions have no Clean / Slipped buttons: tap to count */
+              actionTypeId: it.cut ? undefined : names() ? "checkin" : "checkinP",
               extra: { item: it.id, day: day },
               group: "checkin"
             });

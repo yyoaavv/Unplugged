@@ -87,7 +87,8 @@ const T = {
     "Open Unplugged to set up your widget",
     "Good day",
     "Hard day",
-    "Logged ✓"
+    "Logged ✓",
+    "today"
   ],
   he: [
     "עזרה עכשיו",
@@ -101,7 +102,8 @@ const T = {
     "פתחו את Unplugged כדי להגדיר את הווידג׳ט",
     "יום טוב",
     "יום קשה",
-    "נרשם ✓"
+    "נרשם ✓",
+    "היום"
   ],
   es: [
     "Ayuda ya",
@@ -115,7 +117,8 @@ const T = {
     "Abre Unplugged para configurar el widget",
     "Buen día",
     "Día difícil",
-    "Registrado ✓"
+    "Registrado ✓",
+    "hoy"
   ],
   zh: [
     "现在求助",
@@ -129,7 +132,8 @@ const T = {
     "打开 Unplugged 完成小组件设置",
     "顺利的一天",
     "艰难的一天",
-    "已记录 ✓"
+    "已记录 ✓",
+    "今天"
   ],
   hi: [
     "अभी मदद",
@@ -143,7 +147,8 @@ const T = {
     "विजेट सेट करने के लिए Unplugged खोलें",
     "अच्छा दिन",
     "मुश्किल दिन",
-    "दर्ज ✓"
+    "दर्ज ✓",
+    "आज"
   ],
   ar: [
     "مساعدة الآن",
@@ -157,7 +162,8 @@ const T = {
     "افتح Unplugged لإعداد الأداة",
     "يوم جيد",
     "يوم صعب",
-    "سُجّل ✓"
+    "سُجّل ✓",
+    "اليوم"
   ],
   fr: [
     "Aide",
@@ -171,7 +177,8 @@ const T = {
     "Ouvrez Unplugged pour configurer le widget",
     "Bonne journée",
     "Journée difficile",
-    "Enregistré ✓"
+    "Enregistré ✓",
+    "aujourd’hui"
   ],
   pt: [
     "Ajuda agora",
@@ -185,7 +192,8 @@ const T = {
     "Abra o Unplugged para configurar o widget",
     "Dia bom",
     "Dia difícil",
-    "Registrado ✓"
+    "Registrado ✓",
+    "hoje"
   ],
   ru: [
     "Помощь",
@@ -199,7 +207,8 @@ const T = {
     "Откройте Unplugged, чтобы настроить виджет",
     "Хороший день",
     "Трудный день",
-    "Записано ✓"
+    "Записано ✓",
+    "сегодня"
   ],
   bn: [
     "এখনই সাহায্য",
@@ -213,7 +222,8 @@ const T = {
     "উইজেট সেট করতে Unplugged খুলুন",
     "ভালো দিন",
     "কঠিন দিন",
-    "নথিভুক্ত ✓"
+    "নথিভুক্ত ✓",
+    "আজ"
   ]
 };
 const NAMES = [
@@ -228,7 +238,8 @@ const NAMES = [
   "widget_open",
   "widget_good",
   "widget_hard",
-  "widget_done"
+  "widget_done",
+  "widget_today"
 ];
 const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "\\'").replace(/"/g, '\\"');
 function writeStrings(folder, list) {
@@ -425,7 +436,14 @@ public class UnpluggedWidget extends AppWidgetProvider {
                         if (e.optString("id").equals(it.optString("id")) && day.equals(e.optString("day"))) doneKind = e.optString("s");
                     }
                 }
-                if (doneKind.isEmpty()) {
+                JSONArray cut = it.optJSONArray("cut");
+                if (cut != null && cut.length() == 2) {
+                    /* cut down: show today's count against the limit; tap opens the app */
+                    v.setViewVisibility(R.id.widget_btns, View.GONE);
+                    v.setViewVisibility(R.id.widget_done, View.VISIBLE);
+                    int cn = day.equals(root.optString("day")) ? cut.optInt(0) : 0;
+                    v.setTextViewText(R.id.widget_done, cn + " / " + cut.optInt(1) + " " + c.getString(R.string.widget_today));
+                } else if (doneKind.isEmpty()) {
                     v.setViewVisibility(R.id.widget_btns, View.VISIBLE);
                     v.setViewVisibility(R.id.widget_done, View.GONE);
                     v.setTextViewText(R.id.widget_clean, c.getString(named ? R.string.widget_clean : R.string.widget_good));

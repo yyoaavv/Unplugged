@@ -426,6 +426,159 @@
     return { nc: c.length, ns: s.length, clean: avg(c), slip: avg(s) };
   }
 
+  /* What goes with slips: compares how often you slipped in one situation with
+     how often you slipped otherwise, and reports only clear differences (at
+     least 1.5 times, with enough days behind it). Everything is worked out here,
+     on the device. Returns { n: slips, days: logged days, ready, list } where
+     list holds { id, text } sentences, strongest first. */
+  function slipPatterns(it, notes, todayK) {
+    notes = notes || {};
+    var keys = Object.keys(it.log)
+      .filter(function (k) {
+        return (it.log[k] === "clean" || it.log[k] === "slip") && (!todayK || k <= todayK);
+      })
+      .sort();
+    var days = keys.length,
+      slips = keys.filter(function (k) {
+        return it.log[k] === "slip";
+      }).length,
+      out = { n: slips, days: days, ready: slips >= 3 && days >= 14, list: [] };
+    if (!out.ready) return out;
+    function rate(sel) {
+      var n = 0,
+        s = 0;
+      keys.forEach(function (k) {
+        if (!sel(k)) return;
+        n++;
+        if (it.log[k] === "slip") s++;
+      });
+      return { n: n, s: s, r: n ? s / n : 0 };
+    }
+    function pc(x) {
+      return Math.round(x * 100);
+    }
+    var found = [];
+    function compare(id, inSel, minN, text) {
+      var a = rate(inSel),
+        b = rate(function (k) {
+          return !inSel(k);
+        });
+      if (a.n < minN || b.n < 3 || a.s < 2) return;
+      var ratio = b.r > 0 ? a.r / b.r : a.r > 0 ? 9 : 0;
+      if (ratio < 1.5 || a.r - b.r < 0.1) return;
+      found.push({ id: id, w: ratio * Math.min(1, a.s / 4), text: text(pc(a.r), pc(b.r)) });
+    }
+    /* the hardest weekday */
+    var NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      best = null;
+    for (var dw = 0; dw < 7; dw++) {
+      var r = rate(function (k) {
+        return D.parse(k).getDay() === dw;
+      });
+      if (r.n >= 3 && r.s >= 3 && (!best || r.r > best.r)) best = { d: dw, r: r.r };
+    }
+    if (best)
+      compare(
+        "dow",
+        function (k) {
+          return D.parse(k).getDay() === best.d;
+        },
+        3,
+        function (a, b) {
+          return (
+            NAMES[best.d] + " is your hardest day: you slipped on " + a + "% of them, against " + b + "% of other days."
+          );
+        }
+      );
+    /* mood the same day, and the day before */
+    function mood(k) {
+      return (notes[k] && notes[k].m) || 0;
+    }
+    if (
+      keys.filter(function (k) {
+        return mood(k);
+      }).length >= 7
+    ) {
+      compare(
+        "moodSame",
+        function (k) {
+          return mood(k) > 0 && mood(k) <= 2;
+        },
+        3,
+        function (a, b) {
+          return (
+            "On days you rated your mood low, you slipped " + a + "% of the time, against " + b + "% on other days."
+          );
+        }
+      );
+      compare(
+        "moodBefore",
+        function (k) {
+          var m = mood(D.addDays(k, -1));
+          return m > 0 && m <= 2;
+        },
+        3,
+        function (a, b) {
+          return "After a low-mood day, you slipped the next day " + a + "% of the time, against " + b + "% otherwise.";
+        }
+      );
+    }
+    /* slips that come in a row */
+    var after = rate(function (k) {
+      return it.log[D.addDays(k, -1)] === "slip";
+    });
+    if (after.n >= 3) {
+      var others = rate(function (k) {
+        return it.log[D.addDays(k, -1)] !== "slip";
+      });
+      if (after.r >= 0.5 && after.r >= others.r * 1.5)
+        found.push({
+          id: "chain",
+          w: (after.r / Math.max(others.r, 0.05)) * Math.min(1, after.s / 4),
+          text:
+            "After a slip, you slipped again the next day " +
+            pc(after.r) +
+            "% of the time. The day after a slip deserves a plan of its own."
+        });
+      else if (after.n >= 4 && after.r <= 0.25)
+        found.push({
+          id: "bounce",
+          w: 1.2,
+          text: "After a slip, you were clean the next day " + pc(1 - after.r) + "% of the time. You bounce back."
+        });
+    }
+    /* how far into a streak slips come */
+    var early = 0,
+      counted = 0;
+    keys.forEach(function (k) {
+      if (it.log[k] !== "slip") return;
+      var run = 0,
+        d = D.addDays(k, -1);
+      while (it.log[d] === "clean" && run < 400) {
+        run++;
+        d = D.addDays(d, -1);
+      }
+      if (!run) return;
+      counted++;
+      if (run <= 3) early++;
+    });
+    if (counted >= 4 && early / counted >= 0.6)
+      found.push({
+        id: "early",
+        w: 1.5 * (early / counted),
+        text:
+          pc(early / counted) +
+          "% of your slips came in the first 3 days of a streak. Getting past day 3 is the big step."
+      });
+    found.sort(function (x, y) {
+      return y.w - x.w;
+    });
+    out.list = found.slice(0, 4).map(function (f) {
+      return { id: f.id, text: f.text };
+    });
+    return out;
+  }
+
   /* summary of a log as of a given day (used by share links) */
   function summ(log, asOf) {
     var s = streak(log, asOf),
@@ -573,6 +726,7 @@
     fade: fade,
     urgeInsights: urgeInsights,
     moodInsight: moodInsight,
+    slipPatterns: slipPatterns,
     summ: summ,
     saved: saved,
     pct: pct,

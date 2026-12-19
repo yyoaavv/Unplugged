@@ -19,7 +19,10 @@
   function summary() {
     var show = !!app.data.s.showNames;
     var items = app.items().map(function (it) {
-      return { id: it.id, name: show ? it.name : "", since: it.since, today: it.log[app.today] || "" };
+      var o = { id: it.id, name: show ? it.name : "", since: it.since, today: it.log[app.today] || "" };
+      /* cut down: today's count and limit, shown instead of the buttons */
+      if (it.cut) o.cut = [M.countOn(it, app.today), M.limitOn(it, app.today)];
+      return o;
     });
     return JSON.stringify({ day: app.today, sel: app.data.sel, names: show ? 1 : 0, items: items });
   }

@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "challenges": [
+    {
+      "id": "fresh-start-2027",
+      "kind": "clean",
+      "target": 21,
+      "days": 0,
+      "starts": "2026-12-26",
+      "ends": "2027-01-31",
+      "title": "Fresh start 2027",
+      "desc": "Start the year with 21 days in a row. Join any time until the end of January.",
+      "tr": {
+        "he": { "title": "התחלה חדשה 2027", "desc": "פתחו את השנה עם 21 ימים ברצף. אפשר להצטרף עד סוף ינואר." },
+        "es": { "title": "Nuevo comienzo 2027", "desc": "Empieza el año con 21 días seguidos. Únete cuando quieras hasta finales de enero." },
+        "fr": { "title": "Nouveau départ 2027", "desc": "Commence l'année avec 21 jours d'affilée. Rejoins-le quand tu veux jusqu'à fin janvier." },
+        "pt": { "title": "Recomeço 2027", "desc": "Comece o ano com 21 dias seguidos. Participe quando quiser até o fim de janeiro." },
+        "ru": { "title": "Новый старт 2027", "desc": "Начни год с 21 дня подряд. Присоединиться можно до конца января." },
+        "ar": { "title": "بداية جديدة 2027", "desc": "ابدأ العام بـ21 يومًا متتاليًا. يمكنك الانضمام حتى نهاية يناير." },
+        "zh": { "title": "2027 新开始", "desc": "用连续 21 天开启新的一年。一月底前随时可以加入。" },
+        "hi": { "title": "नई शुरुआत 2027", "desc": "साल की शुरुआत लगातार 21 दिनों से करें। जनवरी के अंत तक कभी भी जुड़ें।" },
+        "bn": { "title": "নতুন শুরু ২০২৭", "desc": "টানা ২১ দিন দিয়ে বছর শুরু করুন। জানুয়ারির শেষ পর্যন্ত যেকোনো সময় যোগ দিন।" }
+      }
+    }
+  ]
+}
