@@ -33,7 +33,9 @@
     "autoBackup",
     "lastAuto",
     "recapSeen",
-    "recapOn"
+    "recapOn",
+    "showNames",
+    "chFeed"
   ];
   var ITEM_KEYS = [
     "log",
@@ -174,6 +176,10 @@
     o.risk = !!s.risk;
     o.autoBackup = s.autoBackup !== false;
     o.recapOn = s.recapOn !== false;
+    /* names in notifications and on the widget: off unless the person turns it on */
+    o.showNames = s.showNames === true;
+    /* download new challenges from the website: off unless turned on */
+    o.chFeed = s.chFeed === true;
     o.recapSeen = D.isKey(s.recapSeen) ? s.recapSeen : "";
     return o;
   }
@@ -239,7 +245,13 @@
       helped: 0,
       rode: 0,
       cost: { d: 0, m: 0 },
-      plans: {}
+      plans: {},
+      /* Cut down instead of quitting: null, or { limit, every, floor, from }.
+         The daily limit starts at `limit` on day `from` and drops by one every
+         `every` days (0 = never) down to `floor`. */
+      cut: null,
+      counts: {} /* "YYYY-MM-DD" -> how many that day (cut-down mode) */,
+      lims: {} /* "YYYY-MM-DD" -> the limit that applied when it was counted */
     };
   }
 
@@ -274,6 +286,11 @@
     ["slips", "recovery", "slipAt"].forEach(function (f) {
       Object.keys(it[f]).forEach(function (k) {
         if (it.log[k] !== "slip") delete it[f][k];
+      });
+    });
+    ["counts", "lims"].forEach(function (f) {
+      Object.keys(it[f] || {}).forEach(function (k) {
+        if (!it.log[k]) delete it[f][k];
       });
     });
   }
@@ -390,6 +407,17 @@
       )
         it.plans[k] = t;
     });
+    it.cut = normalizeCut(c.cut, it.start);
+    if (it.cut) {
+      Object.keys(obj(c.counts)).forEach(function (k) {
+        var n = Math.floor(+c.counts[k]);
+        if (D.isKey(k) && n >= 0 && n <= 999) it.counts[k] = n;
+      });
+      Object.keys(obj(c.lims)).forEach(function (k) {
+        var n = Math.floor(+c.lims[k]);
+        if (D.isKey(k) && n >= 0 && n <= 999 && k in it.counts) it.lims[k] = n;
+      });
+    }
     prune(it);
     if (D.isKey(c.filledTo)) it.filledTo = c.filledTo;
     else {
@@ -404,12 +432,89 @@
     return it;
   }
 
+  /* ---------- Cut down ---------- */
+  var CUT_EVERY = [0, 3, 7, 14, 30];
+  function normalizeCut(c, start) {
+    if (!c || typeof c !== "object") return null;
+    var limit = int(c.limit, 0, 999, -1);
+    if (limit < 0) return null;
+    return {
+      limit: limit,
+      every: CUT_EVERY.indexOf(+c.every) >= 0 ? +c.every : 0,
+      floor: Math.min(limit, int(c.floor, 0, 999, 0)),
+      from: D.isKey(c.from) ? c.from : D.keyOf(+start > 0 ? +start : Date.now())
+    };
+  }
+  /* the daily limit on day k (null for an addiction you're quitting) */
+  function limitOn(it, k) {
+    var c = it.cut;
+    if (!c) return null;
+    if (k in it.lims) return it.lims[k];
+    if (!c.every || k <= c.from) return c.limit;
+    var steps = Math.floor(D.diffDays(c.from, k) / c.every);
+    return Math.max(c.floor, c.limit - steps);
+  }
+  /* the next day the limit drops, as { day, limit }, or null */
+  function nextDrop(it, k) {
+    var c = it.cut;
+    if (!c || !c.every) return null;
+    var cur = limitOn(it, k);
+    if (cur <= c.floor) return null;
+    var d = Math.max(0, D.diffDays(c.from, k)),
+      next = D.addDays(c.from, (Math.floor(d / c.every) + 1) * c.every);
+    return { day: next, limit: Math.max(c.floor, cur - 1) };
+  }
+  /* Turn cut-down mode on (with settings) or off (null). Days already logged stay. */
+  function setCut(it, cfg, now) {
+    var k = today(now);
+    if (!cfg) {
+      it.cut = null;
+      it.counts = {};
+      it.lims = {};
+      return;
+    }
+    it.cut = normalizeCut({ limit: cfg.limit, every: cfg.every, floor: cfg.floor, from: k }, it.start);
+    /* today follows the new limit */
+    if (k in it.counts) setCount(it, k, it.counts[k], now);
+  }
+  /* How many on day k. Over the limit makes it a slip day (at the time it went
+     over, if that's today); within the limit, a clean day. */
+  function setCount(it, k, n, now) {
+    now = now || Date.now();
+    if (!it.cut) return;
+    n = Math.max(0, Math.min(999, Math.floor(+n) || 0));
+    delete it.lims[k];
+    var lim = limitOn(it, k);
+    it.counts[k] = n;
+    it.lims[k] = lim;
+    if (n > lim) {
+      var was = it.log[k] === "slip";
+      it.log[k] = "slip";
+      if (!was || !it.slipAt[k]) {
+        if (k === today(now)) it.slipAt[k] = D.hhmm(now);
+        else delete it.slipAt[k];
+      }
+    } else {
+      it.log[k] = "clean";
+      delete it.slipAt[k];
+      delete it.slips[k];
+    }
+    recomputeSince(it, now);
+  }
+  function countOn(it, k) {
+    return it.cut && k in it.counts ? it.counts[k] : 0;
+  }
+
   /* Log a day as "clean", "slip" or null (clear). For a slip, `time` is
      "HH:MM" if known. A slip today with no time is logged at the current time. */
   function setLog(it, k, val, time, now) {
     now = now || Date.now();
     if (val === "clean" || val === "slip") it.log[k] = val;
-    else delete it.log[k];
+    else {
+      delete it.log[k];
+      delete it.counts[k];
+      delete it.lims[k];
+    }
     if (val === "slip") {
       if (D.isTime(time)) it.slipAt[k] = time;
       else if (k === today(now)) it.slipAt[k] = D.hhmm(now);
@@ -600,6 +705,12 @@
     recomputeSince: recomputeSince,
     catchUp: catchUp,
     setLog: setLog,
+    setCut: setCut,
+    setCount: setCount,
+    countOn: countOn,
+    limitOn: limitOn,
+    nextDrop: nextDrop,
+    CUT_EVERY: CUT_EVERY,
     setSlipTime: setSlipTime,
     checkRange: checkRange,
     applyRange: applyRange,

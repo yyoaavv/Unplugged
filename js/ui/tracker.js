@@ -64,13 +64,17 @@
         ? " at " +
           new Date(D.atTime(k, it.slipAt[k])).toLocaleTimeString(UP.i18n.loc(), { hour: "numeric", minute: "2-digit" })
         : "";
-    $("todayLabel").textContent =
-      D.parse(k).toLocaleDateString(UP.i18n.loc(), {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric"
-      }) + (st ? " - logged as " + (st === "clean" ? "clean" : "slipped" + slipT) : " - not logged yet");
+    var dayText = D.parse(k).toLocaleDateString(UP.i18n.loc(), {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric"
+    });
+    $("todayLabel").textContent = it.cut
+      ? dayText
+      : dayText + (st ? " - logged as " + (st === "clean" ? "clean" : "slipped" + slipT) : " - not logged yet");
+    renderCut(it, k);
+    if (UP.recovery) UP.recovery.render(it);
     /* urges follow the day picked in the calendar, so you can add ones you forgot */
     var n = M.urgesOn(it, k),
       isToday = k === app.today;
@@ -89,6 +93,55 @@
     renderReasons(it);
     $("remBanner").hidden = !(UP.notify && UP.notify.due() && !it.log[app.today]);
   }
+  /* ---------- Cut down: today's count against the limit ---------- */
+  function renderCut(it, k) {
+    var cut = !!it.cut;
+    $("cutBox").hidden = !cut;
+    $("cutMsg").hidden = !cut;
+    $("logRow").hidden = cut;
+    $("curLbl").textContent = cut ? "days within your limit" : "days in a row";
+    if (!cut) return;
+    var n = M.countOn(it, k),
+      lim = M.limitOn(it, k),
+      isToday = k === app.today,
+      msg;
+    $("cutN").textContent = n;
+    $("cutL").textContent = lim;
+    $("cutBox").classList.toggle("over", n > lim);
+    $("cutMinus").disabled = n <= 0;
+    if (n > lim) msg = "Over your limit by " + (n - lim) + ".";
+    else if (n === lim) msg = isToday ? "Right at your limit for today." : "Right at the limit that day.";
+    else msg = isToday ? lim - n + " left today within your limit." : "Within the limit that day.";
+    var nd = M.nextDrop(it, app.today);
+    if (isToday && nd)
+      msg +=
+        " Your limit drops to " +
+        nd.limit +
+        " on " +
+        D.parse(nd.day).toLocaleDateString(UP.i18n.loc(), { weekday: "long", month: "short", day: "numeric" }) +
+        ".";
+    $("cutMsg").textContent = msg;
+  }
+  function stepCount(d) {
+    var it = app.cur();
+    if (!it || !it.cut) return;
+    var k = selDay(),
+      before = M.countOn(it, k),
+      lim = M.limitOn(it, k);
+    if (before + d < 0) return;
+    M.setCount(it, k, before + d, Date.now());
+    app.changed(it);
+    ui.pop($(d > 0 ? "cutPlus" : "cutMinus"));
+    if (d > 0 && before + d === lim + 1)
+      ui.toast("That's over your limit for " + (k === app.today ? "today" : "that day") + ". Tomorrow is a new count.");
+  }
+  $("cutPlus").onclick = function () {
+    stepCount(1);
+  };
+  $("cutMinus").onclick = function () {
+    stepCount(-1);
+  };
+
   function renderNext(cur) {
     var next = null,
       prev = 0,

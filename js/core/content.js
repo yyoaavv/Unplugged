@@ -418,7 +418,63 @@
     "TRY"
   ];
 
+  /* What happens in the body after stopping, for the addictions where health
+     services publish a timeline. [minutes after the last slip, label, what changes].
+     Nicotine: NHS (nhs.uk "What happens when you quit") and Smokefree.gov (US
+     National Cancer Institute). Alcohol: Alcohol Change UK ("What happens to your
+     body when you take a break from alcohol") and UNSW Sydney / The Conversation
+     (2025, "Even a day off alcohol makes a difference"). General guides: bodies differ. */
+  var H = 60,
+    DY = 1440;
+  var RECOVERY = {
+    nicotine: {
+      src: "Sources: NHS (UK) and Smokefree.gov (US National Cancer Institute).",
+      note: "Based on quitting smoking. If you only vaped, the carbon monoxide changes don't apply.",
+      steps: [
+        [20, "20 minutes", "Your pulse starts returning to normal."],
+        [8 * H, "8 hours", "The carbon monoxide in your blood has halved and your oxygen levels are recovering."],
+        [
+          48 * H,
+          "48 hours",
+          "Carbon monoxide has left your body. Your lungs start clearing mucus, and taste and smell improve."
+        ],
+        [72 * H, "72 hours", "Breathing feels easier as your airways relax, and your energy picks up."],
+        [14 * DY, "2 to 12 weeks", "Your circulation improves."],
+        [
+          91 * DY,
+          "3 to 9 months",
+          "Coughing, wheezing and breathing problems ease as your lung function improves by up to 10%."
+        ],
+        [365 * DY, "1 year", "Your risk of a heart attack is about half a smoker's."],
+        [730 * DY, "2 to 5 years", "Your risk of stroke falls toward that of someone who never smoked."],
+        [3652 * DY, "10 years", "Your risk of dying from lung cancer is about half a smoker's."]
+      ]
+    },
+    alcohol: {
+      src: "Sources: Alcohol Change UK and UNSW Sydney (The Conversation, 2025).",
+      warn: "If you drink heavily every day, stopping suddenly can be dangerous. Talk to a doctor before you stop.",
+      steps: [
+        [DY, "1 day", "Your body is rehydrating and your blood sugar starts to settle."],
+        [7 * DY, "1 week", "Your sleep improves, and you may have more energy and better concentration."],
+        [14 * DY, "2 weeks", "You may have less heartburn and clearer thinking, and mornings get easier."],
+        [21 * DY, "3 weeks", "Your short-term memory and focus can improve."],
+        [30 * DY, "1 month", "Blood pressure tends to drop, and mood and anxiety often improve."],
+        [
+          182 * DY,
+          "6 months",
+          "Your liver keeps repairing. For moderate drinkers, liver damage may be fully reversed by now."
+        ],
+        [
+          365 * DY,
+          "1 year",
+          "Your long-term risks of heart disease, stroke, type 2 diabetes and several cancers are lower."
+        ]
+      ]
+    }
+  };
+
   var api = {
+    RECOVERY: RECOVERY,
     TRIG: TRIG,
     CTX: CTX,
     WHEN: WHEN,

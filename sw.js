@@ -3,7 +3,7 @@
    anything when you ship), and when offline or on a slow connection the cached
    copy is used. A page and its files always come from the same place (see
    below). CACHE only needs changing to clear out files that were removed. */
-var CACHE = "unplugged-v31";
+var CACHE = "unplugged-v32";
 var CORE = [
   "./",
   "index.html",
@@ -28,12 +28,15 @@ var CORE = [
   "js/core/stats.js",
   "js/core/pack.js",
   "js/core/qr.js",
+  "js/core/challenges.js",
   "js/core/store.js",
   "js/ui/base.js",
   "js/ui/theme.js",
   "js/ui/native.js",
   "js/ui/lists.js",
   "js/ui/tracker.js",
+  "js/ui/recovery.js",
+  "js/ui/challenges.js",
   "js/ui/statsview.js",
   "js/ui/mood.js",
   "js/ui/plans.js",

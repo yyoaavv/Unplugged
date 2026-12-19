@@ -605,6 +605,8 @@
   }
   /* "Saved $120 and 8 hours" for an item, or "" when the option is off */
   function savedText(it, cleanDays) {
+    /* cutting down still uses some, so "saved" by clean days would overstate it */
+    if (it.cut) return "";
     if (!app.data.s.money.on) return "";
     var sv = S.saved(it, cleanDays),
       p = [];

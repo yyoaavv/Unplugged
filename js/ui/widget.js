@@ -14,18 +14,29 @@
   }
   var t = null;
 
+  /* Names are only shared with the widget when the person chose to show them;
+     otherwise the widget says "Unplugged" and uses neutral button labels. */
   function summary() {
+    var show = !!app.data.s.showNames;
     var items = app.items().map(function (it) {
-      return { id: it.id, name: it.name, since: it.since, today: it.log[app.today] || "" };
+      var o = { id: it.id, name: show ? it.name : "", since: it.since, today: it.log[app.today] || "" };
+      /* cut down: today's count and limit, shown instead of the buttons */
+      if (it.cut) o.cut = [M.countOn(it, app.today), M.limitOn(it, app.today)];
+      return o;
     });
-    return JSON.stringify({ day: app.today, sel: app.data.sel, items: items });
+    return JSON.stringify({ day: app.today, sel: app.data.sel, names: show ? 1 : 0, items: items });
   }
+  /* save the summary, then ask Android to redraw the widget right away */
   function push() {
     var p = P();
-    if (!N.NATIVE || !p) return;
-    try {
-      p.set({ key: "up_widget", value: summary() });
-    } catch (e) {}
+    if (!N.NATIVE || !p) return Promise.resolve();
+    clearTimeout(t);
+    return Promise.resolve(p.set({ key: "up_widget", value: summary() }))
+      .then(function () {
+        var w = N.plugin("WidgetBridge");
+        return w && w.refresh ? w.refresh() : null;
+      })
+      .catch(function () {});
   }
   function pushSoon() {
     if (!N.NATIVE) return;
@@ -94,5 +105,9 @@
       });
   }
   app.onSave(pushSoon);
+  /* leaving the app: don't wait for the delay, so the widget is current */
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && N.NATIVE) push();
+  });
   UP.widget = { push: push, consume: consume };
 })();

@@ -5,7 +5,7 @@
 <!-- The app never goes online. This policy makes the browser enforce that: only the
      app's own files can load, and no request can leave the page. The Android build
      removes it (Capacitor injects its own bridge script there). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" data-csp>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" data-csp>
 <title>Unplugged</title>
 <meta name="theme-color" content="#f2f6f1">
 <meta name="description" content="A private, offline habit tracker.">
@@ -46,6 +46,13 @@
     <div class="phd"><h2>Your addictions</h2><button id="pAdd" type="button" class="ib" aria-label="Add an addiction" title="Add an addiction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
     <p class="lbl" id="dragHint" hidden style="margin:-6px 0 16px">Drag the handle on a card to change the order.</p>
     <div class="plist" id="progList"></div>
+    <section id="chSec" class="chsec" hidden>
+      <h2>Challenges</h2>
+      <div id="chActive"></div>
+      <p class="tg" id="chAvailT">Join one</p>
+      <div class="chgrid" id="chAvail"></div>
+      <p class="lbl" id="chDone" hidden style="margin:12px 0 0"></p>
+    </section>
   </div>
 
   <!-- ===== One addiction's page ===== -->
@@ -102,7 +109,7 @@
 
   <section>
     <div class="streak">
-      <div><div class="big" id="cur">0</div><div class="lbl">days in a row</div></div>
+      <div><div class="big" id="cur">0</div><div class="lbl" id="curLbl">days in a row</div></div>
       <div><div class="mid-num" id="best">0</div><div class="lbl">best streak</div></div>
       <div><div class="mid-num" id="total">0</div><div class="lbl">clean days total</div></div>
     </div>
@@ -115,7 +122,13 @@
   <section>
     <h2 id="logTitle">Today</h2>
     <div class="today" id="todayLabel"></div>
-    <div class="row" style="align-items:center">
+    <div class="cutbox" id="cutBox" hidden>
+      <button class="ghost cutb" id="cutMinus" type="button" aria-label="One less">&minus;</button>
+      <div class="cutnum" aria-live="polite"><b id="cutN">0</b><span class="cutof">/ <span id="cutL">0</span></span></div>
+      <button class="clean cutb" id="cutPlus" type="button" aria-label="One more">+</button>
+    </div>
+    <p class="lbl" id="cutMsg" hidden style="margin:10px 0 0;text-align:center"></p>
+    <div class="row" id="logRow" style="align-items:center">
       <button class="clean ic" id="btnClean" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg><span>I stayed clean</span></button>
       <button class="slip ic" id="btnSlip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>I slipped</span></button>
     </div>
@@ -138,6 +151,14 @@
       <span id="urgeMsg" class="lbl" role="status"></span>
       <button class="ghost ib" id="btnUrgeUndo" type="button" style="visibility:hidden" aria-label="Undo last" title="Undo last"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
     </div>
+  </section>
+
+  <section id="recSec" hidden>
+    <h2>Your body is recovering</h2>
+    <p class="lbl rwarn" id="recWarn" hidden></p>
+    <p class="lbl" id="recNote" style="margin:0 0 12px"></p>
+    <ol class="rtl" id="recList"></ol>
+    <p class="lbl rsrc" id="recSrc"></p>
   </section>
 
   <section>
@@ -272,6 +293,11 @@
       </div>
     </div>
     <section style="margin-top:20px">
+      <h2>What goes with your slips</h2>
+      <p class="lbl" id="patNote" style="margin:0 0 14px"></p>
+      <div id="patList"></div>
+    </section>
+    <section style="margin-top:20px">
       <h2><span class="dsk">Your year</span><span class="mob">Your last 6 months</span></h2>
       <div class="heatwrap" id="heatwrap"><div class="hm" id="hm"></div><div class="heat" id="heat"></div></div>
       <div class="legend" data-legend="three"></div>
@@ -315,6 +341,23 @@
       <div class="row range" style="margin-top:14px"><label>Time<input type="time" id="remTime"></label></div>
       <p class="lbl" id="remNote" style="margin:12px 0 0"></p>
       <div id="exactBox" hidden style="margin-top:10px"><p class="lbl" style="margin:0 0 8px">Your phone may deliver reminders a few minutes late. Allow exact alarms for Unplugged so they come right on time.</p><button class="ghost" id="exactGo" type="button">Allow on-time reminders</button></div>
+    </section>
+    <section>
+      <h2>Privacy on your lock screen</h2>
+      <p class="lbl">Reminders and the home screen widget say "Unplugged" and nothing more, so someone glancing at your phone can't tell what you're tracking. Turn this on to show your addictions' names in them.</p>
+      <div class="seg"><span id="namesSeg" class="segset">
+        <button type="button" class="ghost" data-on="1" aria-pressed="false">Show names</button>
+        <button type="button" class="ghost" data-on="0" aria-pressed="false">Keep private</button>
+      </span></div>
+    </section>
+    <section>
+      <h2>New challenges</h2>
+      <p class="lbl">Once a day, Unplugged can check its website for new challenges, like a themed month. It only downloads a short list; nothing about you or your log is sent. Off unless you turn it on.</p>
+      <div class="seg"><span id="feedSeg" class="segset">
+        <button type="button" class="ghost" data-on="1" aria-pressed="false">On</button>
+        <button type="button" class="ghost" data-on="0" aria-pressed="false">Off</button>
+      </span></div>
+      <p class="lbl" id="feedNote" style="margin:12px 0 0"></p>
     </section>
     <section>
       <h2>Smart nudges</h2>
@@ -585,12 +628,15 @@
 <script src="js/core/stats.js"></script>
 <script src="js/core/pack.js"></script>
 <script src="js/core/qr.js"></script>
+<script src="js/core/challenges.js"></script>
 <script src="js/core/store.js"></script>
 <script src="js/ui/base.js"></script>
 <script src="js/ui/theme.js"></script>
 <script src="js/ui/native.js"></script>
 <script src="js/ui/lists.js"></script>
 <script src="js/ui/tracker.js"></script>
+<script src="js/ui/recovery.js"></script>
+<script src="js/ui/challenges.js"></script>
 <script src="js/ui/statsview.js"></script>
 <script src="js/ui/mood.js"></script>
 <script src="js/ui/plans.js"></script>

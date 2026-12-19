@@ -5,6 +5,7 @@
   "use strict";
   var NODE = typeof module === "object" && module.exports;
   var M = NODE ? require("./model.js") : root.UP.model;
+  var CH = NODE ? require("./challenges.js") : root.UP.challenges;
   var KEY = "reset-tracker-v1",
     VERSION = 5;
 
@@ -22,7 +23,7 @@
   }
 
   function empty() {
-    return { s: M.normalizeSettings({}), lock: null, items: [], sel: "", notes: {}, pledges: {} };
+    return { s: M.normalizeSettings({}), lock: null, items: [], sel: "", notes: {}, pledges: {}, ch: CH.normalize({}) };
   }
 
   /* any saved or backed-up object -> the in-memory data */
@@ -48,6 +49,7 @@
     });
     d.notes = M.normalizeNotes(p.notes);
     d.pledges = M.normalizePledges(p.pledges);
+    d.ch = CH.normalize(p.ch);
     d.sel = d.items.some(function (it) {
       return it.id === p.sel;
     })
@@ -72,6 +74,7 @@
     o.sel = d.sel;
     o.notes = d.notes;
     o.pledges = d.pledges;
+    o.ch = d.ch || CH.normalize({});
     o.v = VERSION;
     return o;
   }
@@ -85,6 +88,8 @@
     delete o.iosNag;
     delete o.lastAuto;
     delete o.recapSeen;
+    /* the downloaded challenge list can be fetched again; keep only what you joined */
+    o.ch = { joined: (d.ch && d.ch.joined) || [] };
     return o;
   }
 

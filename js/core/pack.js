@@ -97,12 +97,15 @@
     "lang",
     "risk",
     "autoBackup",
-    "recapOn"
+    "recapOn",
+    "showNames",
+    "chFeed"
   ];
 
   /* full backup for "Move to a new phone" (never the PIN) */
   function transferObj(data) {
     var o = { k: "t", pv: 3, sel: data.sel, notes: data.notes, pledges: data.pledges };
+    if (data.ch && data.ch.joined.length) o.ch = { joined: data.ch.joined };
     TRANSFER_SETTINGS.forEach(function (k) {
       if (k in data.s) o[k] = data.s[k];
     });
@@ -133,7 +136,7 @@
         return it;
       });
     else items = [M.legacyItem(o, unpackLog(o.ls, o.ll), now)];
-    return { s: g, items: items, notes: o.notes, pledges: o.pledges, sel: o.sel };
+    return { s: g, items: items, notes: o.notes, pledges: o.pledges, sel: o.sel, ch: o.ch };
   }
 
   /* read-only snapshot for an accountability partner: names, days and urge counts only */

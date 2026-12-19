@@ -113,6 +113,7 @@
     renderUrges(it);
     renderFade(it);
     renderMood(it);
+    renderPatterns(it);
     heatmap($("hm"), $("heat"), it.log, today, 53, 27);
   }
 
@@ -288,6 +289,30 @@
       ["After", F.after]
     ].forEach(function (x) {
       box.appendChild(barRow("trow", x[0], x[1] * 10, x[1] + " / 10"));
+    });
+  }
+
+  /* links between slips and the day of the week, mood and streaks */
+  function renderPatterns(it) {
+    var P = S.slipPatterns(it, app.data.notes, app.today),
+      box = $("patList"),
+      note = $("patNote");
+    box.innerHTML = "";
+    if (!P.ready) {
+      note.textContent =
+        "After two weeks of check-ins and a few slips, this shows what tends to go with them: the day of the week, your mood, how far into a streak. It's all worked out on your device.";
+      return;
+    }
+    if (!P.list.length) {
+      note.textContent =
+        "Based on " +
+        ui.plural(P.days, "logged day") +
+        ". No clear pattern yet: your slips don't line up with a weekday, your mood or a stage of your streak.";
+      return;
+    }
+    note.textContent = "Based on " + ui.plural(P.days, "logged day") + ". Patterns, not rules: use them to plan ahead.";
+    P.list.forEach(function (x) {
+      box.appendChild(insight(x.text));
     });
   }
 

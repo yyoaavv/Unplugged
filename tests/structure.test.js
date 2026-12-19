@@ -51,10 +51,11 @@ test("the pre-lock script reads the same storage key as the app", () => {
   assert.ok(read("js/prelock.js").includes('"' + ST.KEY + '"'), "js/prelock.js must use " + ST.KEY);
 });
 
-test("the page has a Content Security Policy that blocks network requests", () => {
+test("the page has a Content Security Policy that blocks requests to other sites", () => {
   const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(m, "no CSP meta tag");
-  assert.match(m[1], /connect-src 'none'/);
+  /* only the app's own site (for the optional challenge list) */
+  assert.match(m[1], /connect-src 'self'(;|$)/);
   assert.match(m[1], /script-src 'self'(;|$)/);
 });
 
