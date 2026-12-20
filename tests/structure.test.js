@@ -89,3 +89,30 @@ test("every message written in js/ui has a translation", () => {
   });
   assert.deepEqual(missing, [], "add these to js/lang/keys.js and every language file:\n" + missing.join("\n"));
 });
+
+test("the Android widget layout only uses views a home screen widget may contain", () => {
+  const src = read("scripts/patch-android.js");
+  const m = /unplugged_widget\.xml"\),\s*`([\s\S]*?)`/.exec(src);
+  assert.ok(m, "widget layout not found");
+  const ALLOWED = [
+    "LinearLayout",
+    "FrameLayout",
+    "RelativeLayout",
+    "GridLayout",
+    "TextView",
+    "ImageView",
+    "Button",
+    "ImageButton",
+    "ProgressBar",
+    "Chronometer",
+    "AdapterViewFlipper",
+    "ListView",
+    "StackView",
+    "ViewFlipper",
+    "GridView"
+  ];
+  const tags = [...m[1].matchAll(/<([A-Za-z.]+)[\s>/]/g)].map((x) => x[1]);
+  tags.forEach((t) =>
+    assert.ok(ALLOWED.includes(t), "<" + t + "> isn't allowed in a widget; Android rejects the whole widget")
+  );
+});

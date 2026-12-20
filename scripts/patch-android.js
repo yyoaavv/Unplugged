@@ -263,7 +263,10 @@ Object.keys(T).forEach((l) => {
   } else writeStrings("values-" + l, T[l]);
 });
 
-/* ---------- home-screen widget ---------- */
+/* ---------- home-screen widget ----------
+   A widget layout may only use the views RemoteViews allows (LinearLayout,
+   FrameLayout, TextView, ImageView, Button and a few more). A plain <View>
+   makes Android refuse the whole widget ("Couldn't add widget"). */
 const javaDir = path.join(root, "java", ...pkg.split("."));
 fs.mkdirSync(javaDir, { recursive: true });
 fs.mkdirSync(path.join(root, "res", "layout"), { recursive: true });
@@ -291,8 +294,8 @@ fs.writeFileSync(
     <LinearLayout android:id="@+id/widget_btns" android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal">
         <TextView android:id="@+id/widget_clean" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
             android:gravity="center" android:textSize="14sp" android:textStyle="bold" android:textColor="#11140F" android:background="@drawable/widget_btn_clean" />
-        <View android:layout_width="8dp" android:layout_height="match_parent" />
         <TextView android:id="@+id/widget_slip" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_marginStart="8dp"
             android:gravity="center" android:textSize="14sp" android:textStyle="bold" android:textColor="#F3F4F2" android:background="@drawable/widget_btn_slip" />
     </LinearLayout>
     <TextView android:id="@+id/widget_done" android:layout_width="match_parent" android:layout_height="40dp"
